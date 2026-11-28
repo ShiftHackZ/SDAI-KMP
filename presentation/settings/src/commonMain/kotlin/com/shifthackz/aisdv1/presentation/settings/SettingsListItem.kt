@@ -55,6 +55,7 @@ internal enum class SettingsListItem {
     ONBOARDING,
     FAQ,
     BLOG,
+    MUSIC_BREAK,
     REPORT_PROBLEM,
     PRIVACY,
     LICENSE,

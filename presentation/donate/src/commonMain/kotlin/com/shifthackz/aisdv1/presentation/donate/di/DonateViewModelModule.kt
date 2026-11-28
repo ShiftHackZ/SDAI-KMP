@@ -16,6 +16,7 @@ val donateViewModelModule = module {
             diagnostics = get(),
             dispatchersProvider = get(),
             fetchSupportersUseCase = get(),
+            fetchOrGetDonationOptionsUseCase = get(),
             linksProvider = get(),
             router = router,
         )

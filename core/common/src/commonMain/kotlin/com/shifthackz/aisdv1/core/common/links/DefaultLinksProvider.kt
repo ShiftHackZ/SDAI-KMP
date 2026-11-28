@@ -71,6 +71,13 @@ object DefaultLinksProvider : LinksProvider {
     override val donateUrl: String = "https://sdai.moroz.cc/donate.html"
 
     /**
+     * Official SDAI music video by D10G3N, opened from the Settings music break.
+     *
+     * @author Dmitriy Moroz
+     */
+    override val musicVideoUrl: String = "https://youtu.be/Yl32tlCp6hY"
+
+    /**
      * SDAI home page with downloads, provider information and community links.
      *
      * @author Dmitriy Moroz

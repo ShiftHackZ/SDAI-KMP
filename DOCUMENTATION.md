@@ -519,3 +519,31 @@ Before a release or store upload:
   the intended API changes.
 - Keep unrelated generated website or screenshot changes out of documentation
   commits unless they are intentional.
+
+## Donation methods
+
+`docs/_data/donations.json` is the canonical payment catalog. Jekyll renders the
+website cards and publishes the same data at `/donations.json` for Android and iOS.
+`network/donations.openapi.json` describes every field; CI validates the source
+with `scripts/test_donations_contract.py`.
+
+The current catalog uses `schemaVersion: 1` as publication metadata. Clients map
+the typed response without rejecting its version number. Groups contain stable IDs,
+a title, an explicit network, `isEnabled`, and an ordered `options` list. Crypto
+options use `kind: "crypto"`, an asset label, an exact receiving `address`, and a
+null `url`. Provider links use `kind: "link"`, an HTTPS `url`, and a null `address`.
+IDs must be unique. Clients hide disabled groups and unknown option kinds. Add
+new options or groups in the catalog; do not duplicate addresses in UI code.
+
+BNB Beacon Chain is retained as disabled historical configuration because the
+network has shut down. Enable only networks that can currently receive funds.
+Payment destinations use an online-first domain use case. Remote and local data
+sources return `Result<T>`; the repository delegates download, cache read, and
+cache write independently. Successful publications replace a complete Room
+snapshot atomically, including empty catalogs. Download failures fall back to the
+last saved revision with a visible saved-content notice and retry action. A failed
+cache write does not discard fresh content. Schema version 23 adds the donation
+tables through an automatic migration, preserving existing application data.
+Payment choices and supporter acknowledgements occupy separate top tabs, with
+independent loading and retained scroll positions. Published network and asset names come from the catalog; interface
+labels are translated in the shared XML localization source for both platforms.

@@ -1,5 +1,11 @@
 package com.shifthackz.aisdv1.storage.db.persistent
 
+import com.shifthackz.aisdv1.storage.db.persistent.dao.DonationDao
+import com.shifthackz.aisdv1.storage.db.persistent.entity.DonationCatalogEntity
+import com.shifthackz.aisdv1.storage.db.persistent.entity.DonationGroupEntity
+import com.shifthackz.aisdv1.storage.db.persistent.entity.DonationOptionEntity
+import com.shifthackz.aisdv1.storage.db.persistent.entity.DonationAssetEntity
+
 import com.shifthackz.aisdv1.storage.db.persistent.entity.RestoreSessionEntity
 import com.shifthackz.aisdv1.storage.db.persistent.entity.RestoreSectionEntity
 import com.shifthackz.aisdv1.storage.db.persistent.dao.RestoreSessionDao
@@ -34,7 +40,7 @@ import com.shifthackz.aisdv1.storage.db.persistent.entity.SupporterEntity
 
 /**
  * Main Room database containing generated images, downloaded models, and app statistics.
- * Schema version 22 retains independent upscaler provenance on gallery images.
+ * Schema version 23 adds complete donation catalog snapshots for offline access.
  *
  * @author Dmitriy Moroz
  */
@@ -53,6 +59,10 @@ import com.shifthackz.aisdv1.storage.db.persistent.entity.SupporterEntity
         CivitaiUploadEntity::class,
         FaqQuestionEntity::class,
         BlogPostEntity::class,
+        DonationCatalogEntity::class,
+        DonationGroupEntity::class,
+        DonationOptionEntity::class,
+        DonationAssetEntity::class,
     ],
     autoMigrations = [
         /**
@@ -195,6 +205,12 @@ import com.shifthackz.aisdv1.storage.db.persistent.entity.SupporterEntity
          */
         AutoMigration(from = 20, to = 21),
         AutoMigration(from = 21, to = 22),
+        /**
+         * Adds donation catalog, group, destination and currency tables without changing existing data.
+         *
+         * @author Dmitriy Moroz
+         */
+        AutoMigration(from = 22, to = 23),
     ],
 )
 @TypeConverters(
@@ -202,6 +218,13 @@ import com.shifthackz.aisdv1.storage.db.persistent.entity.SupporterEntity
 )
 @ConstructedBy(PersistentDatabaseConstructor::class)
 internal abstract class PersistentDatabase : RoomDatabase() {
+    /**
+     * Provides transactional access to the last complete donation publication.
+     *
+     * @author Dmitriy Moroz
+     */
+    abstract fun donationDao(): DonationDao
+
     /**
      * Persists publication phases and reads bounded account-independent history pages.
      *
@@ -286,11 +309,11 @@ internal abstract class PersistentDatabase : RoomDatabase() {
         const val DB_NAME = "ai_sd_v1_storage_db"
 
         /**
-         * Current schema version, including dedicated upscaler provenance.
+         * Current schema version, including persistent donation catalog snapshots.
          *
          * @author Dmitriy Moroz
          */
-        const val DB_VERSION = 22
+        const val DB_VERSION = 23
     }
 }
 

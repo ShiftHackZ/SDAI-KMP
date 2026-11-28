@@ -71,6 +71,13 @@ interface LinksProvider {
     val donateUrl: String
 
     /**
+     * Official SDAI music video by D10G3N, opened from the Settings music break.
+     *
+     * @author Dmitriy Moroz
+     */
+    val musicVideoUrl: String
+
+    /**
      * SDAI home page with downloads, provider information and community links.
      *
      * @author Dmitriy Moroz

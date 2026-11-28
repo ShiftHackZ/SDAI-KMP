@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "groups": [
+    {
+      "id": "bitcoin",
+      "title": "Bitcoin",
+      "network": "Bitcoin",
+      "isEnabled": true,
+      "options": [
+        {
+          "id": "bitcoin-wallet",
+          "kind": "crypto",
+          "label": "BTC",
+          "address": "bc1qajhrkeqnwl02g2ywmaght3e80wzmampq9x046e",
+          "url": null,
+          "assets": [
+            {
+              "symbol": "BTC",
+              "icon": "btc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ethereum",
+      "title": "Ethereum",
+      "network": "Ethereum (ERC-20)",
+      "isEnabled": true,
+      "options": [
+        {
+          "id": "ethereum-wallet",
+          "kind": "crypto",
+          "label": "ETH / USDT / USDC",
+          "address": "0x3BA1bb6df5a2F8f0D19a23b20751d4cab1ec859b",
+          "url": null,
+          "assets": [
+            {
+              "symbol": "ETH",
+              "icon": "eth"
+            },
+            {
+              "symbol": "USDT",
+              "icon": "usdt"
+            },
+            {
+              "symbol": "USDC",
+              "icon": "usdc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bnb-smart-chain",
+      "title": "BNB Smart Chain",
+      "network": "BNB Smart Chain (BEP-20)",
+      "isEnabled": true,
+      "options": [
+        {
+          "id": "bnb-smart-chain-wallet",
+          "kind": "crypto",
+          "label": "BNB",
+          "address": "0x3BA1bb6df5a2F8f0D19a23b20751d4cab1ec859b",
+          "url": null,
+          "assets": [
+            {
+              "symbol": "BNB",
+              "icon": "bnb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "base",
+      "title": "Base",
+      "network": "Base",
+      "isEnabled": true,
+      "options": [
+        {
+          "id": "base-wallet",
+          "kind": "crypto",
+          "label": "ETH / USDC",
+          "address": "0x3BA1bb6df5a2F8f0D19a23b20751d4cab1ec859b",
+          "url": null,
+          "assets": [
+            {
+              "symbol": "ETH",
+              "icon": "eth"
+            },
+            {
+              "symbol": "USDC",
+              "icon": "usdc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bnb-beacon-chain",
+      "title": "BNB Beacon Chain",
+      "network": "BNB Beacon Chain (BEP-2)",
+      "isEnabled": false,
+      "options": [
+        {
+          "id": "bnb-beacon-chain-wallet",
+          "kind": "crypto",
+          "label": "BNB",
+          "address": "bnb1d38f33wtxnn2fvrytcqfc64dpfqyg4ptar7y8m",
+          "url": null,
+          "assets": [
+            {
+              "symbol": "BNB",
+              "icon": "bnb"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

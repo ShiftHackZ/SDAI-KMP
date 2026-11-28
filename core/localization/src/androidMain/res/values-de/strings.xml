@@ -978,4 +978,15 @@
     <string name="upscaler_downscale_message">Der Upscaler unterstützt Eingabebilder bis zu 1024 × 1024 Pixeln. Ihr Bild wird so verkleinert, dass die längste Seite 1024 Pixel beträgt. Das Seitenverhältnis und das gesamte Bild bleiben erhalten.</string>
     <string name="upscaler_continue">Weiter</string>
     <string name="upscaler_scale_factor">Skalierungsfaktor</string>
+    <string name="donate_options_title">Unterstützungsmöglichkeiten</string>
+    <string name="donate_network_notice">Wähle genau das unten angegebene Netzwerk. Dieselbe Adresse kann in mehreren Netzwerken verwendet werden.</string>
+    <string name="donate_copy_address">Adresse kopieren</string>
+    <string name="donate_address_copied">Adresse kopiert</string>
+    <string name="donate_options_error">Spendenmöglichkeiten konnten nicht geladen werden.</string>
+    <string name="donate_options_empty">Derzeit sind keine Spendenmöglichkeiten verfügbar.</string>
+    <string name="donate_supporters_tab">Unterstützer</string>
+    <string name="donate_supporters_empty">Danksagungen sind derzeit noch nicht verfügbar.</string>
+    <string name="donate_cached">Gespeicherte Spendenoptionen werden angezeigt. Die aktuellen Optionen sind nicht verfügbar.</string>
+    <string name="settings_item_music_break">Musikpause</string>
+    <string name="settings_help_music_break">Sieh dir das SDAI-Musikvideo von D10G3N auf YouTube an.</string>
 </resources>

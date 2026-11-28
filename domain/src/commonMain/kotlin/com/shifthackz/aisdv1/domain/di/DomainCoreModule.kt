@@ -1,5 +1,7 @@
 package com.shifthackz.aisdv1.domain.di
 
+import com.shifthackz.aisdv1.domain.usecase.donate.FetchOrGetDonationOptionsUseCase
+import com.shifthackz.aisdv1.domain.usecase.donate.FetchOrGetDonationOptionsUseCaseImpl
 import com.shifthackz.aisdv1.domain.usecase.appupdate.CheckAppUpdateUseCase
 import com.shifthackz.aisdv1.domain.usecase.appupdate.CheckAppUpdateUseCaseImpl
 import com.shifthackz.aisdv1.domain.usecase.generation.TrackRemoteGenerationUseCase
@@ -303,6 +305,8 @@ import org.koin.dsl.module
  * @author Dmitriy Moroz
  */
 val coreDomainModule = module {
+    factory<FetchOrGetDonationOptionsUseCase> { FetchOrGetDonationOptionsUseCaseImpl(repository = get()) }
+
     factory<FetchOrGetFaqUseCase> { FetchOrGetFaqUseCaseImpl(repository = get()) }
     factory<FetchOrGetBlogUseCase> { FetchOrGetBlogUseCaseImpl(repository = get()) }
     factory<FetchOrGetBlogPostUseCase> {

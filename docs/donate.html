@@ -1,31 +1,104 @@
 ---
 layout: "site"
 title: "Donate"
-description: "Support SDAI, see the current donation status, and thank the people who helped keep the open-source AI image generation app alive."
+description: "Support SDAI, choose a crypto donation network, and thank the people who helped keep the open-source AI image generation app alive."
 nav: "donate"
 ---
+
 <main id="main-content">
-  {% include page-hero.html
-    eyebrow="Support SDAI"
-    title="Donate"
-    summary="SDAI is free, open source, and shaped by the people who use and support it."
-  %}
+  {% include page-hero.html eyebrow="Support SDAI" title="Donate" summary="SDAI
+  is free, open source, and shaped by the people who use and support it." %}
 
   <section class="section">
     <div class="shell donate-stack">
-      <article class="donate-status-card">
-        <p class="section-label">Current status</p>
-        <h2>Donations are temporarily paused.</h2>
-        <p>
-          Thank you for wanting to support SDAI. Donation payments are
-          temporarily stopped because of availability issues with BuyMeACoffee.
+      <section aria-labelledby="donation-options-title">
+        <div class="donation-intro">
+          <p class="section-label">Keep SDAI growing</p>
+          <h2 id="donation-options-title">
+            A little support. More room to create.
+          </h2>
+          <p>
+            Help fund development and test devices for SDAI. Donations are
+            voluntary; the app stays free for everyone.
+          </p>
+        </div>
+        <p class="donation-notice">
+          Choose the exact network shown on the card. The same address can be
+          used on different networks. Send only the listed assets on that
+          network.
         </p>
-        <p>
-          A new donation option will be published here when it is ready. Until
-          then, the project stays open source, free to use, and grateful for
-          every bit of community support.
-        </p>
-      </article>
+        <div class="donation-grid">
+          {% for group in site.data.donations.groups %} {% if group.isEnabled %}
+          <article
+            class="donation-card"
+            aria-labelledby="donation-{{ group.id | escape }}"
+          >
+            <p class="section-label">{{ group.network | escape }}</p>
+            <h3 id="donation-{{ group.id | escape }}">
+              {{ group.title | escape }}
+            </h3>
+            {% for option in group.options %} {% if option.kind == 'crypto' %}
+            <div class="donation-assets">
+              {% for asset in option.assets %}
+              <span class="donation-asset">
+                {% case asset.icon %}{% when 'btc', 'eth', 'usdt', 'usdc', 'bnb'
+                %}
+                <img
+                  src="{{ '/assets/crypto/' | append: asset.icon | append: '.svg' | relative_url }}"
+                  width="28"
+                  height="28"
+                  alt=""
+                />
+                {% endcase %}
+                <span>{{ asset.symbol | escape }}</span>
+              </span>
+              {% else %}{{ option.label | escape }}{% endfor %}
+            </div>
+            <code class="donation-address">{{ option.address | escape }}</code>
+            <button
+              class="button button-primary donation-copy"
+              type="button"
+              data-copy-address="{{ option.address | escape }}"
+              aria-label="Copy {{ group.title | escape }} address"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path data-copy-icon d="M9 9h11v11H9z M5 15H3V3h12v2" />
+              </svg>
+              <span data-copy-label>Copy address</span>
+            </button>
+            {% elsif option.kind == 'link' %} {% assign url_prefix = option.url
+            | slice: 0, 8 %} {% if url_prefix == 'https://' %}
+            <a
+              class="button button-primary"
+              href="{{ option.url | escape }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ option.label | escape }}</a
+            >
+            {% endif %} {% endif %} {% endfor %}
+          </article>
+          {% endif %} {% endfor %}
+        </div>
+        <p
+          class="donation-copy-status"
+          role="status"
+          aria-live="polite"
+          data-donation-copy-status
+        ></p>
+        <noscript
+          ><p>
+            Select and copy a receiving address above to use it in your wallet.
+          </p></noscript
+        >
+      </section>
 
       <article class="donate-info-card">
         <h2>SDAI is an open-source application that:</h2>

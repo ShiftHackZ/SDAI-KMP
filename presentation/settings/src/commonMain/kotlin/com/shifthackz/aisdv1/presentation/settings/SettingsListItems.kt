@@ -78,6 +78,7 @@ internal fun settingsListItems(
         add(SettingsListItem.ONBOARDING)
         add(SettingsListItem.FAQ)
         add(SettingsListItem.BLOG)
+        add(SettingsListItem.MUSIC_BREAK)
         add(SettingsListItem.REPORT_PROBLEM)
         add(SettingsListItem.PRIVACY)
         add(SettingsListItem.LICENSE)

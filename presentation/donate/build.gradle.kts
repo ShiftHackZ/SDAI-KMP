@@ -2,6 +2,10 @@ plugins {
     alias(libs.plugins.generic.kmp.compose)
 }
 
+compose.resources {
+    packageOfResClass = "com.shifthackz.aisdv1.presentation.donate.generated.resources"
+}
+
 android {
     namespace = "com.shifthackz.aisdv1.presentation.donate"
     testOptions.unitTests {
@@ -12,6 +16,7 @@ android {
             )
         }
         isReturnDefaultValues = true
+        isIncludeAndroidResources = true
     }
 }
 
@@ -23,6 +28,7 @@ kotlin {
             implementation(project(":core:ui"))
             implementation(project(":domain"))
             implementation(project(":presentation:components"))
+            implementation(libs.compose.resources)
             implementation(libs.compose.runtime)
             implementation(libs.compose.ui)
             implementation(libs.compose.foundation)
@@ -43,8 +49,14 @@ kotlin {
             implementation(libs.test.junit)
             implementation(libs.test.mockk)
             implementation(libs.test.coroutines)
+            implementation(libs.test.roboelectric)
+            implementation(libs.test.compose.junit)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.test.compose.manifest)
 }
 
 // Reports describe compiler stability/skipping decisions; they do not measure frame performance.

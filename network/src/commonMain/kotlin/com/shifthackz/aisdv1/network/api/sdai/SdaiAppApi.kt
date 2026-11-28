@@ -2,6 +2,7 @@ package com.shifthackz.aisdv1.network.api.sdai
 
 import com.shifthackz.aisdv1.network.api.sdai.model.BlogResponse
 import com.shifthackz.aisdv1.network.api.sdai.model.FaqResponse
+import com.shifthackz.aisdv1.network.model.DonationCatalogRaw
 import com.shifthackz.aisdv1.network.model.SupporterRaw
 import com.shifthackz.aisdv1.network.request.ReportRequest
 import com.shifthackz.aisdv1.network.response.DownloadableModelResponse
@@ -12,6 +13,13 @@ import com.shifthackz.aisdv1.network.response.DownloadableModelResponse
  * @author Dmitriy Moroz
  */
 interface SdaiAppApi {
+    /**
+     * Fetches the shared donation catalog; HTTP and decoding failures propagate.
+     *
+     * @author Dmitriy Moroz
+     */
+    suspend fun fetchDonationOptions(): DonationCatalogRaw
+
 
     /**
      * Downloads the public website FAQ. HTTP, timeout, and decoding failures propagate.

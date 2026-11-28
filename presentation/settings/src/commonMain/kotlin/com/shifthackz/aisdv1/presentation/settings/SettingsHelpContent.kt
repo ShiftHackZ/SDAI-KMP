@@ -53,6 +53,7 @@ internal fun SettingsListItem.helpTitleKey(): String? = when (this) {
     SettingsListItem.ONBOARDING -> "settings_item_on_boarding"
     SettingsListItem.FAQ -> "faq_title"
     SettingsListItem.BLOG -> "blog_title"
+    SettingsListItem.MUSIC_BREAK -> "settings_item_music_break"
     SettingsListItem.REPORT_PROBLEM -> "settings_item_report_problem"
     SettingsListItem.PRIVACY -> "settings_item_policy"
     SettingsListItem.LICENSE -> "settings_item_license"

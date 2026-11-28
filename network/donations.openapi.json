@@ -1,0 +1,162 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SDAI Donations",
+    "version": "1.0.0",
+    "description": "Available voluntary donation methods shared by web and mobile."
+  },
+  "servers": [
+    {
+      "url": "https://sdai.moroz.cc",
+      "description": "Published website metadata host."
+    }
+  ],
+  "paths": {
+    "/donations.json": {
+      "get": {
+        "operationId": "fetchDonationOptions",
+        "summary": "Get available donation methods",
+        "description": "Loads a versioned catalog. Do not display disabled groups or unknown payment kinds.",
+        "responses": {
+          "200": {
+            "description": "Current donation catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonationCatalog",
+                  "description": "The complete current catalog."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Static host failure.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string",
+                  "description": "Host error page."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DonationCatalog": {
+        "type": "object",
+        "description": "Versioned catalog shared by the website and mobile app.",
+        "required": ["schemaVersion", "groups"],
+        "additionalProperties": false,
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "description": "Publisher format metadata, retained by clients without a hard-coded version gate.",
+            "example": 1
+          },
+          "groups": {
+            "type": "array",
+            "description": "Ordered payment groups; disabled groups must not be offered.",
+            "items": {
+              "$ref": "#/components/schemas/DonationGroup",
+              "description": "One group of related payment choices."
+            }
+          }
+        }
+      },
+      "DonationGroup": {
+        "type": "object",
+        "description": "Related payment options, normally on one crypto network.",
+        "required": ["id", "title", "network", "isEnabled", "options"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique stable group identifier.",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "Public group heading.",
+            "minLength": 1
+          },
+          "network": {
+            "type": "string",
+            "description": "Exact receiving network; empty for non-crypto groups."
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "Whether this group may currently accept donations."
+          },
+          "options": {
+            "type": "array",
+            "description": "Ordered choices; clients hide unknown kinds.",
+            "items": {
+              "$ref": "#/components/schemas/DonationOption",
+              "description": "One receiving destination."
+            }
+          }
+        }
+      },
+      "DonationOption": {
+        "type": "object",
+        "description": "A crypto receiving address or HTTPS provider link. Future kinds may be ignored by older clients.",
+        "required": ["id", "kind", "label", "address", "url", "assets"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Globally unique stable choice identifier.",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "description": "Discriminator: crypto uses address, link uses url; unknown kinds are hidden.",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "description": "Accepted assets for crypto, or provider name for links.",
+            "minLength": 1
+          },
+          "address": {
+            "type": ["string", "null"],
+            "description": "Exact crypto receiving address; null for links."
+          },
+          "url": {
+            "type": ["string", "null"],
+            "description": "Absolute HTTPS payment destination; null for crypto."
+          },
+          "assets": {
+            "type": "array",
+            "description": "Accepted currencies in display order. Empty for provider links.",
+            "items": {
+              "$ref": "#/components/schemas/DonationAsset",
+              "description": "One accepted currency."
+            }
+          }
+        }
+      },
+      "DonationAsset": {
+        "type": "object",
+        "description": "An accepted currency and its optional locally bundled artwork.",
+        "required": ["symbol", "icon"],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Public currency ticker, retained as text when the icon is unavailable."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Stable lowercase vector artwork identifier: btc, eth, usdt, usdc or bnb. Unknown identifiers are displayed as text only."
+          }
+        }
+      }
+    }
+  }
+}

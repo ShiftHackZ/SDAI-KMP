@@ -993,4 +993,15 @@
     <string name="upscaler_downscale_message">放大器支持最大 1024 × 1024 像素的输入图像。图像将按比例缩小，使最长边为 1024 像素，同时保留完整画面。</string>
     <string name="upscaler_continue">继续</string>
     <string name="upscaler_scale_factor">缩放倍数</string>
+    <string name="donate_options_title">支持方式</string>
+    <string name="donate_network_notice">请选择下方标明的网络。不同网络可以使用相同的地址。</string>
+    <string name="donate_copy_address">复制地址</string>
+    <string name="donate_address_copied">地址已复制</string>
+    <string name="donate_options_error">无法加载捐赠方式。</string>
+    <string name="donate_options_empty">目前暂无可用的捐赠方式。</string>
+    <string name="donate_supporters_tab">支持者</string>
+    <string name="donate_supporters_empty">暂无支持者致谢信息。</string>
+    <string name="donate_cached">正在显示已保存的捐赠方式，暂时无法获取最新选项。</string>
+    <string name="settings_item_music_break">音乐小憩</string>
+    <string name="settings_help_music_break">在 YouTube 上观看 D10G3N 的 SDAI 音乐视频。</string>
 </resources>

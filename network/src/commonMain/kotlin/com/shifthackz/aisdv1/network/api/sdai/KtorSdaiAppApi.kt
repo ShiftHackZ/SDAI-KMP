@@ -6,6 +6,7 @@ import com.shifthackz.aisdv1.network.client.createConfiguredHttpClient
 import com.shifthackz.aisdv1.network.client.NetworkUsageCategory
 import com.shifthackz.aisdv1.network.client.trackUsage
 import com.shifthackz.aisdv1.network.client.trackedJsonBody
+import com.shifthackz.aisdv1.network.model.DonationCatalogRaw
 import com.shifthackz.aisdv1.network.model.SupporterRaw
 import com.shifthackz.aisdv1.network.request.ReportRequest
 import com.shifthackz.aisdv1.network.response.DownloadableModelResponse
@@ -63,6 +64,13 @@ class KtorSdaiAppApi(
             url.appendPathSegments(PATH_SUPPORTERS)
         }
         .body()
+
+    override suspend fun fetchDonationOptions(): DonationCatalogRaw = httpClient.boundedGet {
+        url.takeFrom(appBaseUrl)
+        url.appendPathSegments("donations.json")
+        timeout { requestTimeoutMillis = WEBSITE_CONTENT_TIMEOUT_MILLIS }
+        trackUsage(NetworkUsageCategory.CONFIGS)
+    }.trackedJsonBody(NetworkUsageCategory.CONFIGS)
 
     override suspend fun fetchFaq(): FaqResponse = httpClient.boundedGet {
         url.takeFrom(appBaseUrl)

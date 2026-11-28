@@ -941,4 +941,15 @@
     <string name="upscaler_downscale_message">Büyütücü en fazla 1024 × 1024 piksel boyutunda giriş görüntülerini destekler. Görüntünüz, en uzun kenarı 1024 piksel olacak şekilde küçültülecek. En boy oranı ve görüntünün tamamı korunacak.</string>
     <string name="upscaler_continue">Devam et</string>
     <string name="upscaler_scale_factor">Ölçek katsayısı</string>
+    <string name="donate_options_title">Destek yolları</string>
+    <string name="donate_network_notice">Aşağıda belirtilen ağı seçin. Aynı adres farklı ağlarda kullanılabilir.</string>
+    <string name="donate_copy_address">Adresi kopyala</string>
+    <string name="donate_address_copied">Adres kopyalandı</string>
+    <string name="donate_options_error">Bağış seçenekleri yüklenemedi.</string>
+    <string name="donate_options_empty">Şu anda bağış seçeneği bulunmuyor.</string>
+    <string name="donate_supporters_tab">Destekçiler</string>
+    <string name="donate_supporters_empty">Henüz destekçi teşekkürleri bulunmuyor.</string>
+    <string name="donate_cached">Kaydedilen bağış seçenekleri gösteriliyor. Güncel seçeneklere ulaşılamıyor.</string>
+    <string name="settings_item_music_break">Müzik molası</string>
+    <string name="settings_help_music_break">D10G3N’in SDAI müzik videosunu YouTube’da izleyin.</string>
 </resources>

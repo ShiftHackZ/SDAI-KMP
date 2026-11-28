@@ -311,6 +311,10 @@ class SettingsViewModel(
                 platformActions.openUrl(linksProvider.privacyPolicyUrl)
             }
 
+            SettingsIntent.LaunchUrl.OpenMusicVideo -> {
+                platformActions.openUrl(linksProvider.musicVideoUrl)
+            }
+
             SettingsIntent.LaunchUrl.OpenSourceCode -> {
                 platformActions.openUrl(linksProvider.gitHubSourceUrl)
             }

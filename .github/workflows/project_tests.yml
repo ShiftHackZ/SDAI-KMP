@@ -439,6 +439,9 @@ jobs:
       - name: Test the website FAQ contract
         run: python3 scripts/test_faq_contract.py
 
+      - name: Test the shared donations contract
+        run: python3 scripts/test_donations_contract.py
+
       - name: Test the website blog contract
         run: python3 scripts/test_blog_contract.py
 

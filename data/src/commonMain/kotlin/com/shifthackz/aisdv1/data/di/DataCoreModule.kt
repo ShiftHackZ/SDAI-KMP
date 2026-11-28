@@ -1,5 +1,11 @@
 package com.shifthackz.aisdv1.data.di
 
+import com.shifthackz.aisdv1.domain.datasource.DonationDataSource
+import com.shifthackz.aisdv1.data.local.DonationLocalDataSource
+import com.shifthackz.aisdv1.data.remote.DonationRemoteDataSource
+
+import com.shifthackz.aisdv1.data.repository.DonationRepositoryImpl
+import com.shifthackz.aisdv1.domain.repository.DonationRepository
 import com.shifthackz.aisdv1.domain.gateway.RemoteGenerationProgressGateway
 import com.shifthackz.aisdv1.domain.repository.Automatic1111ProgressRepository
 import com.shifthackz.aisdv1.data.repository.RemoteGenerationProgressGatewayImpl
@@ -205,6 +211,10 @@ import org.koin.dsl.module
  * @author Dmitriy Moroz
  */
 val coreDataModule = module {
+    single<DonationDataSource.Remote> { DonationRemoteDataSource(api = get()) }
+    single<DonationDataSource.Local> { DonationLocalDataSource(dao = get()) }
+    single<DonationRepository> { DonationRepositoryImpl(remoteSource = get(), localSource = get()) }
+
     single<RemoteGenerationProgressGateway> { RemoteGenerationProgressGatewayImpl() }
     factory<Automatic1111ProgressRepository> { Automatic1111ProgressRepositoryImpl(get(), get()) }
     single {

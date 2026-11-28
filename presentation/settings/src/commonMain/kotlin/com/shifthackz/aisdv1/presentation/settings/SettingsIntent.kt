@@ -161,6 +161,13 @@ sealed interface SettingsIntent : MviIntent {
      * @author Dmitriy Moroz
      */
     sealed interface LaunchUrl : SettingsIntent {
+        /**
+         * Opens the SDAI music video by D10G3N through the current platform's URL handler.
+         *
+         * @author Dmitriy Moroz
+         */
+        data object OpenMusicVideo : LaunchUrl
+
         data object OpenPolicy : LaunchUrl
 
         data object OpenSourceCode : LaunchUrl

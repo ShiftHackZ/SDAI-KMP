@@ -184,6 +184,7 @@ internal fun ContentSettingsState(
                     SettingsListItem.ONBOARDING,
                     SettingsListItem.FAQ,
                     SettingsListItem.BLOG,
+                    SettingsListItem.MUSIC_BREAK,
                     SettingsListItem.REPORT_PROBLEM,
                     SettingsListItem.PRIVACY,
                     SettingsListItem.LICENSE,

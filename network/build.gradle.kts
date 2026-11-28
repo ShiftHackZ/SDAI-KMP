@@ -26,6 +26,7 @@ tasks.register<JavaExec>("exportProviderContracts") {
 
 android {
     namespace = "com.shifthackz.aisdv1.network"
+    sourceSets.getByName("test").resources.srcDir(rootProject.file("docs/_data"))
 }
 
 kotlin {

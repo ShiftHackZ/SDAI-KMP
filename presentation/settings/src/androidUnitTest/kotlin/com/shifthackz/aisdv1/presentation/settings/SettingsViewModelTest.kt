@@ -326,10 +326,11 @@ class SettingsViewModelTest {
         // When
         viewModel.processIntent(SettingsIntent.LaunchUrl.OpenPolicy)
         viewModel.processIntent(SettingsIntent.LaunchUrl.OpenSourceCode)
+        viewModel.processIntent(SettingsIntent.LaunchUrl.OpenMusicVideo)
 
         // Then
         assertEquals(
-            listOf("https://policy.test", "https://source.test"),
+            listOf("https://policy.test", "https://source.test", "https://music.test"),
             platformActions.openedUrls
         )
 
@@ -614,6 +615,7 @@ private class TestLinksProvider : LinksProvider {
     override val arliAiInfoUrl = ""
     override val privacyPolicyUrl = "https://policy.test"
     override val donateUrl = ""
+    override val musicVideoUrl = "https://music.test"
     override val projectWebsiteUrl = "https://project.test"
     override val developerWebsiteUrl = "https://developer.test"
     override val gitHubSourceUrl = "https://source.test"

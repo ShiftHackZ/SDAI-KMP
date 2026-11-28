@@ -101,7 +101,9 @@ fun Modifier.verticalScrollbar(
 }
 
 /**
- * Draws a passive vertical thumb estimated from the visible items of a lazy list.
+ * Draws a passive vertical thumb from visible row heights, row spacing and content padding.
+ * Actual list scrollability keeps the indicator visible when shorter visible rows underestimate
+ * the height of longer offscreen rows.
  *
  * @receiver List modifier to decorate without consuming gestures.
  *
@@ -124,7 +126,9 @@ fun Modifier.verticalScrollbar(
     val layoutInfo = state.layoutInfo
     val visibleItems = layoutInfo.visibleItemsInfo
     val totalItems = layoutInfo.totalItemsCount
-    if (size.height <= 0f || totalItems == 0 || visibleItems.isEmpty()) {
+    if (size.height <= 0f || totalItems == 0 || visibleItems.isEmpty() ||
+        (!state.canScrollBackward && !state.canScrollForward)
+    ) {
         return@verticalScrollbar null
     }
 
@@ -138,14 +142,21 @@ fun Modifier.verticalScrollbar(
         .toFloat()
         .takeIf { it > 0f }
         ?: return@verticalScrollbar null
-    val totalHeight = averageItemHeight * totalItems
+    val totalHeight = (
+            averageItemHeight * totalItems +
+                    layoutInfo.mainAxisItemSpacing * (totalItems - 1).coerceAtLeast(0) +
+                    layoutInfo.beforeContentPadding + layoutInfo.afterContentPadding
+            ).coerceAtLeast(viewportHeight + averageItemHeight)
     val maxScroll = totalHeight - viewportHeight
-    if (maxScroll <= 0f) return@verticalScrollbar null
 
     val scrollOffset = state.firstVisibleItemIndex * averageItemHeight +
             state.firstVisibleItemScrollOffset
     val thumbHeight = thumbHeight(viewportHeight, totalHeight)
-    val progress = scrollOffset / maxScroll
+    val progress = when {
+        !state.canScrollBackward -> 0f
+        !state.canScrollForward -> 1f
+        else -> scrollOffset / maxScroll
+    }
     val thumbOffset = progress.coerceIn(0f, 1f) * (viewportHeight - thumbHeight)
     ScrollbarThumb(offset = thumbOffset, size = thumbHeight)
 }

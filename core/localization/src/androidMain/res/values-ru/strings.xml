@@ -941,4 +941,15 @@
     <string name="upscaler_downscale_message">Апскейлер поддерживает входные изображения размером до 1024 × 1024 пикселей. Изображение будет уменьшено так, чтобы его длинная сторона составляла 1024 пикселя. Пропорции и всё изображение будут сохранены.</string>
     <string name="upscaler_continue">Продолжить</string>
     <string name="upscaler_scale_factor">Масштаб</string>
+    <string name="donate_options_title">Способы поддержки</string>
+    <string name="donate_network_notice">Выберите именно ту сеть, которая указана ниже. Разные сети могут иметь одинаковый адрес.</string>
+    <string name="donate_copy_address">Копировать адрес</string>
+    <string name="donate_address_copied">Адрес скопирован</string>
+    <string name="donate_options_error">Не удалось загрузить способы поддержки.</string>
+    <string name="donate_options_empty">Сейчас нет доступных способов поддержки.</string>
+    <string name="donate_supporters_tab">Благотворители</string>
+    <string name="donate_supporters_empty">Благодарности сторонникам пока недоступны.</string>
+    <string name="donate_cached">Показаны сохранённые способы поддержки. Не удалось загрузить актуальные.</string>
+    <string name="settings_item_music_break">Музыкальная пауза</string>
+    <string name="settings_help_music_break">Посмотрите клип SDAI от D10G3N на YouTube.</string>
 </resources>

@@ -63,6 +63,7 @@ internal fun SettingsListItem.contentType(): SettingsContentType = when (this) {
     SettingsListItem.ONBOARDING,
     SettingsListItem.FAQ,
     SettingsListItem.BLOG,
+    SettingsListItem.MUSIC_BREAK,
     SettingsListItem.REPORT_PROBLEM,
     SettingsListItem.PRIVACY,
     SettingsListItem.LICENSE,

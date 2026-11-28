@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.MiscellaneousServices
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.MusicVideo
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Report
@@ -83,6 +84,7 @@ internal val SettingsListItem.startIcon: ImageVector?
         SettingsListItem.ONBOARDING -> Icons.Default.AllInclusive
         SettingsListItem.FAQ -> Icons.Default.HelpOutline
         SettingsListItem.BLOG -> Icons.Default.Article
+        SettingsListItem.MUSIC_BREAK -> Icons.Default.MusicVideo
         SettingsListItem.REPORT_PROBLEM -> Icons.Default.Report
         SettingsListItem.PRIVACY -> Icons.Default.Policy
         SettingsListItem.LICENSE -> Icons.Default.Gavel

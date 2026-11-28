@@ -77,6 +77,16 @@ internal fun SettingsInfoSection(
             )
         }
 
+        SettingsListItem.MUSIC_BREAK -> {
+            SettingsItem(
+                modifier = itemModifier,
+                loading = isLoading,
+                startIcon = row.startIcon,
+                text = text("settings_item_music_break"),
+                onClick = { processIntent(SettingsIntent.LaunchUrl.OpenMusicVideo) },
+            )
+        }
+
         SettingsListItem.REPORT_PROBLEM -> {
             SettingsItem(
                 modifier = itemModifier,

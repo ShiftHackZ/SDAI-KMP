@@ -978,4 +978,15 @@
     <string name="upscaler_downscale_message">The upscaler supports input images up to 1024 × 1024 pixels. Your image will be downscaled so its longest edge is 1024 pixels, preserving its aspect ratio and the whole image.</string>
     <string name="upscaler_continue">Continue</string>
     <string name="upscaler_scale_factor">Scale factor</string>
+    <string name="donate_options_title">Ways to support</string>
+    <string name="donate_network_notice">Choose the exact network shown below. The same address can be used on different networks.</string>
+    <string name="donate_copy_address">Copy address</string>
+    <string name="donate_address_copied">Address copied</string>
+    <string name="donate_options_error">Unable to load donation options.</string>
+    <string name="donate_options_empty">No donation options are available right now.</string>
+    <string name="donate_supporters_tab">Supporters</string>
+    <string name="donate_supporters_empty">No supporter acknowledgements are available yet.</string>
+    <string name="donate_cached">Showing saved donation options. The latest options are unavailable.</string>
+    <string name="settings_item_music_break">Music break</string>
+    <string name="settings_help_music_break">Watch the SDAI music video by D10G3N on YouTube.</string>
 </resources>

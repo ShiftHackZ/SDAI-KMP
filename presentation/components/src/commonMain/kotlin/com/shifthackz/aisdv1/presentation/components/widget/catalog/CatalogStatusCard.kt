@@ -1,0 +1,96 @@
+package com.shifthackz.aisdv1.presentation.components.widget.catalog
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.shifthackz.aisdv1.core.localization.Localization
+import com.shifthackz.aisdv1.presentation.components.widget.action.OutlinedButton
+import com.shifthackz.aisdv1.presentation.components.widget.surface.PlatformSurface
+
+/**
+ * Presents catalog error or empty feedback with one consistent platform retry action.
+ *
+ * @param title Contextual heading describing the unavailable or empty content.
+ * @param message Explanation displayed below the heading.
+ * @param hasFailed Whether the card represents a failed refresh rather than an empty publication.
+ * @param isRefreshing Whether retry is active; the action stays visible and disabled with a loading label.
+ * @param onRetry Requests the same catalog again without discarding existing usable content.
+ * @param modifier Bounds of the complete feedback card.
+ * @author Dmitriy Moroz
+ */
+@Composable
+fun CatalogStatusCard(
+    title: String,
+    message: String,
+    hasFailed: Boolean,
+    isRefreshing: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlatformSurface(
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (hasFailed) Icons.Outlined.CloudOff else Icons.Outlined.Inventory2,
+                    contentDescription = null,
+                    tint = if (hasFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
+                )
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedButton(
+                onClick = onRetry,
+                isEnabled = !isRefreshing,
+                modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(min = 144.dp),
+            ) {
+                Text(
+                    Localization.string(if (isRefreshing) "loading" else "retry"),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+
+    }
+}

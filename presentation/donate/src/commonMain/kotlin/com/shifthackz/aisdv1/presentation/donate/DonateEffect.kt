@@ -16,4 +16,12 @@ sealed interface DonateEffect : MviEffect {
      * @author Dmitriy Moroz
      */
     data class OpenUrl(val url: String) : DonateEffect
+
+    /**
+     * Copies a catalog receiving address through the platform clipboard.
+     *
+     * @param address Exact address from the currently loaded catalog.
+     * @author Dmitriy Moroz
+     */
+    data class CopyAddress(val address: String) : DonateEffect
 }

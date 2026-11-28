@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.BlogPost
 import com.shifthackz.aisdv1.presentation.components.widget.source.StatusBadge
+import com.shifthackz.aisdv1.presentation.components.platform.date.formatLocalizedDate
 
 /**
  * Pairs the publisher's category badge with the article date in the current locale.
@@ -26,7 +27,7 @@ import com.shifthackz.aisdv1.presentation.components.widget.source.StatusBadge
 internal fun BlogPostMetadata(post: BlogPost, modifier: Modifier = Modifier) {
     val languageCode = Localization.currentLanguageCode()
     val publicationDate = remember(post.publishedOn, languageCode) {
-        formatBlogPostDate(post.publishedOn, languageCode)
+        formatLocalizedDate(post.publishedOn, languageCode)
     }
     FlowRow(
         modifier = modifier,
