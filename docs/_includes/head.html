@@ -68,7 +68,25 @@ page.social_height | default: 512 %} {% endif %}
   rel="stylesheet"
   href="{{ '/css/blog.css?v=20261123.5' | relative_url }}"
 />
-{% endif %} {% if page.nav == 'donate' %}
+{% endif %} {% if page.nav == 'home' or page.nav == 'providers' %}
+<link
+  rel="stylesheet"
+  href="{{ '/css/blog.css?v=20261123.5' | relative_url }}"
+/>
+<link
+  rel="stylesheet"
+  href="{{ '/css/providers.css?v=20261129.4' | relative_url }}"
+/>
+{% if page.layout == 'provider' %}
+<script
+  src="{{ '/js/provider-navigation.js?v=20261129.2' | relative_url }}"
+  defer
+></script>
+<script
+  src="{{ '/js/providers.js?v=20261129.2' | relative_url }}"
+  defer
+></script>
+{% endif %} {% endif %} {% if page.nav == 'donate' %}
 <link
   rel="stylesheet"
   href="{{ '/css/donations.css?v=20261128' | relative_url }}"

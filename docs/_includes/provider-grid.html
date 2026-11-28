@@ -1,0 +1,37 @@
+<div class="blog-list provider-grid">
+  {% for provider in site.data.providers %}
+  <article class="blog-card provider-card">
+    <a
+      class="blog-card-link"
+      href="{{ '/providers/' | append: provider.slug | append: '.html' | relative_url }}"
+      aria-labelledby="provider-{{ provider.slug }}"
+    >
+      <div class="blog-card-image">
+        <img
+          src="{{ '/assets/providers/' | append: provider.slug | append: '.jpg' | relative_url }}"
+          alt=""
+          width="1280"
+          height="720"
+          loading="lazy"
+        />
+      </div>
+      <div class="blog-card-copy">
+        {% include provider-badges.html provider=provider %}
+        <h3 id="provider-{{ provider.slug }}">{{ provider.name | escape }}</h3>
+        <p>{{ provider.summary | escape }}</p>
+        <div
+          class="provider-badges provider-features"
+          aria-label="Capabilities"
+        >
+          {% for tag in provider.tags %}<span class="provider-badge"
+            >{{ tag | escape }}</span
+          >{% endfor %}
+        </div>
+        <span class="blog-read" aria-hidden="true"
+          >Explore provider <span>→</span></span
+        >
+      </div>
+    </a>
+  </article>
+  {% endfor %}
+</div>

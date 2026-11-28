@@ -9,6 +9,7 @@ social_alt: "SDAI logo and colorful illustration"
 social_width: 1862
 social_height: 845
 ---
+
 <main id="main-content">
   <section class="hero">
     <div class="shell hero-content">
@@ -250,67 +251,18 @@ social_height: 845
     </div>
   </section>
 
-  <section class="section provider-section surface-section">
+  <section class="section provider-section surface-section" id="providers">
     <div class="shell">
       <div class="section-heading">
         <p class="section-label">Provider coverage</p>
-        <h2>One app for self-hosted, hosted, and on-device generation.</h2>
+        <h2>Find your way to generate.</h2>
+        <p>
+          Every generation provider in SDAI, from your own server to cloud
+          services and on-device models. Compare support, follow the setup
+          guide, and find compatible local models.
+        </p>
       </div>
-      <div class="cards-grid">
-        <article class="info-card">
-          <h3>Cloud and self-hosted</h3>
-          <p>
-            Use AUTOMATIC1111, SwarmUI, Easy Diffusion, OpenAI-compatible,
-            ChatGPT OAuth, AI Horde, Hugging Face, OpenAI, Stability AI, Fal.ai,
-            or ArliAI from the shared generation flow.
-          </p>
-        </article>
-        <article class="info-card">
-          <h3>ChatGPT OAuth · Beta</h3>
-          <p>
-            Sign in with ChatGPT and generate directly with gpt-image-2 on
-            Android and iOS. Device-code login, protected local sessions and
-            sequential batches. Account access and service limits apply.
-          </p>
-          <p><a href="openai-oauth.html">Sign-in and provider guide</a></p>
-        </article>
-        <article class="info-card">
-          <h3>Easy Diffusion · Stable</h3>
-          <p>
-            Connect an Easy Diffusion v3 server by LAN URL on Android or iOS.
-            SD1.5 txt2img and img2img, checkpoint selection, fixed DDIM,
-            progress, task cancellation and sequential batches. Enable network
-            sharing, save and restart the server before connecting.
-          </p>
-        </article>
-        <article class="info-card">
-          <h3>OpenAI-compatible · Stable</h3>
-          <p>
-            Connect your image server or proxy with a full API URL and an
-            optional key. Enter its model ID and generate with txt2img and
-            sequential batches on Android or iOS.
-          </p>
-          <p>
-            <a href="openai-compatible.html">Setup and troubleshooting</a>
-          </p>
-        </article>
-        <article class="info-card">
-          <h3>Local engines</h3>
-          <p>
-            Run Android ONNX, MediaPipe, stable-diffusion.cpp SDXL, iOS Core ML,
-            or PrismML Bonsai after choosing a compatible model.
-            <a href="mnn.html">MNN SD 1.5</a> is also available in alpha on both
-            platforms.
-          </p>
-        </article>
-        <article class="info-card">
-          <h3>Device fit and usage</h3>
-          <p>
-            Use benchmark recommendations for local providers, then review
-            storage and network counters from Settings.
-          </p>
-        </article>
-      </div>
+      {% include provider-grid.html %}
     </div>
   </section>
 

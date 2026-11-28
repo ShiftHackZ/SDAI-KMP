@@ -1,0 +1,10 @@
+<div class="provider-badges" aria-label="Provider support">
+  <span class="provider-badge provider-readiness"
+    >{{ include.provider.readiness | escape }}</span
+  >
+  <span class="provider-badge">{{ include.provider.type | escape }}</span>
+  {% for platform in include.provider.platforms %}
+  <span class="provider-badge">{{ platform | escape }}</span>
+  {% endfor %}
+  <span class="provider-badge">v{{ include.provider.version | escape }}</span>
+</div>

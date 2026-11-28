@@ -1,0 +1,176 @@
+---
+layout: site
+---
+
+{% assign provider = site.data.providers | where: 'slug', page.provider | first
+%}
+<main id="main-content">
+  {% include page-hero.html eyebrow="SDAI provider guide" title=provider.name
+  summary=provider.summary %}
+  <article class="shell blog-post provider-detail">
+    {% include provider-badges.html provider=provider %}
+    <div class="blog-cover">
+      <img
+        src="{{ '/assets/providers/' | append: provider.slug | append: '.jpg' | relative_url }}"
+        width="1280"
+        height="720"
+        alt=""
+      />
+    </div>
+    <nav class="provider-toc" aria-label="On this page">
+      <div class="provider-toc-links">
+        <a href="#overview">Overview</a><a href="#support">Support</a
+        ><a href="#setup">Setup</a
+        ><a href="#models"
+          >Models{% if provider.catalog %} & downloads{% endif %}</a
+        ><a href="#limitations">Limitations</a
+        ><a href="#troubleshooting">Troubleshooting</a
+        ><a href="#resources">Resources</a>
+      </div>
+    </nav>
+    <div class="blog-prose">
+      <section id="overview">
+        <h2>Overview</h2>
+        <p>{{ provider.overview | escape }}</p>
+      </section>
+      <section id="support">
+        <h2>Support in SDAI</h2>
+        <dl class="provider-facts">
+          <div>
+            <dt>Platforms</dt>
+            <dd>{{ provider.platforms | join: ' and ' }}</dd>
+          </div>
+          <div>
+            <dt>Integration readiness</dt>
+            <dd>{{ provider.readiness | escape }}</dd>
+          </div>
+          <div>
+            <dt>App availability</dt>
+            <dd>{{ provider.builds | escape }}</dd>
+          </div>
+          <div>
+            <dt>Integration version</dt>
+            <dd>{{ provider.version | escape }} (app catalog version)</dd>
+          </div>
+        </dl>
+        <div class="provider-badges">
+          {% for tag in provider.tags %}<span class="provider-badge"
+            >{{ tag | escape }}</span
+          >{% endfor %}
+        </div>
+        <p class="provider-note">
+          Badges describe the SDAI integration. Model and device requirements
+          still apply; a provider’s own website may offer additional features.
+        </p>
+      </section>
+      <section id="setup">
+        <h2>Setup & first image</h2>
+        {% if provider.setup_guide %} {% capture setup_guide %}{% include {{
+        provider.setup_guide }} %}{% endcapture %} {{ setup_guide | markdownify
+        }} {% else %}
+        <ol>
+          {% for step in provider.setup %}
+          <li>{{ step | escape }}</li>
+          {% endfor %}
+        </ol>
+        {% endif %} {% if provider.type == 'On-device' %}
+        <p>
+          For the simplest setup, download and select the model inside SDAI. The
+          website links below download files to your browser; they do not
+          install a model in the app. Offline generation is available after the
+          compatible model is fully installed.
+        </p>
+        {% endif %}
+      </section>
+      <section id="models">
+        <h2>Models{% if provider.catalog %} & downloads{% endif %}</h2>
+        <p>{{ provider.models | escape }}</p>
+        {% if provider.catalog %}
+        <p>
+          These entries load from the same
+          <a href="{{ '/' | append: provider.catalog | relative_url }}"
+            >model catalog</a
+          >
+          used by SDAI. Sizes are listed archive sizes. Check the source model’s
+          license before use.
+        </p>
+        <div
+          data-model-catalog="{{ '/' | append: provider.catalog | relative_url }}"
+        >
+          <p role="status" data-catalog-status>Loading model catalog…</p>
+          <div class="provider-models" data-catalog-models></div>
+        </div>
+        <noscript
+          ><p>
+            Enable JavaScript to browse model downloads, or open the
+            <a href="{{ '/' | append: provider.catalog | relative_url }}"
+              >JSON model catalog</a
+            >
+            for the download URLs.
+          </p></noscript
+        >
+        {% endif %}
+      </section>
+      <section id="limitations">
+        <h2>Limitations & requirements</h2>
+        <p>{{ provider.limitations | escape }}</p>
+        {% if provider.type == 'On-device' %}
+        <p>
+          Archive size is not a RAM requirement. Allow extra storage for
+          extraction and working files. Use SDAI’s Benchmark recommendations to
+          assess your device, and keep the app in the foreground while checking
+          a new model.
+        </p>
+        {% else %}
+        <p>
+          Prompts and any supported input images are sent to the configured
+          service or server. Review its privacy and usage policies. SDAI does
+          not set the provider’s prices or guarantee account access.
+        </p>
+        {% endif %}
+      </section>
+      <section id="troubleshooting">
+        <h2>Troubleshooting</h2>
+        <p>{{ provider.troubleshooting | escape }}</p>
+        <p>
+          If the problem persists, record the app version, platform, provider,
+          model and exact error. Ask in the
+          <a href="{{ site.data.links.telegram }}">SDAI community</a> or
+          <a href="https://github.com/ShiftHackZ/SDAI-KMP/issues"
+            >report an issue</a
+          >. Remove API keys and personal data from anything you share.
+        </p>
+      </section>
+      <section id="resources">
+        <h2>Resources & next steps</h2>
+        <ul>
+          <li>
+            <a href="{{ provider.official | escape }}"
+              >{{ provider.name | escape }} project & documentation</a
+            >
+          </li>
+          {% if provider.guide %}
+          <li>
+            <a href="{{ provider.guide | relative_url }}"
+              >Detailed {{ provider.name | escape }} reference</a
+            >
+          </li>
+          {% endif %}
+          <li>
+            <a href="{{ '/faq.html' | relative_url }}"
+              >SDAI frequently asked questions</a
+            >
+          </li>
+          <li>
+            <a href="{{ '/privacy.html' | relative_url }}">Privacy policy</a>
+          </li>
+          <li><a href="{{ '/' | relative_url }}">Get SDAI</a></li>
+        </ul>
+        <p>
+          Choose this provider in SDAI Configuration, follow the setup steps
+          above and generate your first image.
+        </p>
+      </section>
+    </div>
+  </article>
+</main>
