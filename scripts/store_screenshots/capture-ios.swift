@@ -41,8 +41,12 @@ final class StoreCapture: XCTestCase {
     // The unfolded capture uses a blank Demo prompt so its floating keyboard
     // cannot cover the controls needed to capture the rest of the deck.
     if config["prepare"] as? String != "existing" && !isDuoInner {
-      try tap("prompt")
-      app.typeText(config["prompt"] as! String)
+      let prompt = contentRoot.textViews.matching(
+        NSPredicate(format: "label == %@", labels["prompt"] ?? "prompt")
+      ).firstMatch
+      XCTAssertTrue(prompt.waitForExistence(timeout: 12), "Missing prompt editor")
+      prompt.tap()
+      prompt.typeText(config["prompt"] as! String)
       contentRoot.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.18)).tap()
       Thread.sleep(forTimeInterval: 0.7)
     }
@@ -152,6 +156,8 @@ final class StoreCapture: XCTestCase {
     try tap("startFresh", isOptional: true)
     // The normal setup defaults to AUTOMATIC1111.
     try tap("next")
+    let keyboardDone = app.keyboards.buttons["Done"].firstMatch
+    if keyboardDone.isHittable { keyboardDone.tap() }
     try scrollTo("demoMode")
     try tap("demoMode")
     try tap("connect")
