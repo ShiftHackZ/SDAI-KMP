@@ -11,20 +11,28 @@ import com.shifthackz.aisdv1.core.validation.ValidationResult
 import com.shifthackz.aisdv1.core.validation.seed.SeedValidator
 import com.shifthackz.aisdv1.domain.entity.AiGenerationResult
 import com.shifthackz.aisdv1.domain.entity.Configuration
+import com.shifthackz.aisdv1.domain.entity.benchmark.LocalGenerationGateResult
 import com.shifthackz.aisdv1.domain.entity.Settings
 import com.shifthackz.aisdv1.domain.feature.openaioauth.OpenAiOAuthGateway
 import com.shifthackz.aisdv1.domain.preference.PreferenceManager
+import com.shifthackz.aisdv1.domain.interactor.wakelock.WakeLockInterActor
+import com.shifthackz.aisdv1.domain.usecase.arliai.FetchAndGetArliAiModelsUseCase
+import com.shifthackz.aisdv1.domain.usecase.forgemodule.GetForgeModulesUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.ObserveBonsaiProcessStatusUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.ObserveCoreMlProcessStatusUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.ObserveHordeProcessStatusUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.ObserveLocalDiffusionProcessStatusUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.ObserveStableDiffusionCppProcessStatusUseCase
 import com.shifthackz.aisdv1.domain.usecase.sdsampler.GetStableDiffusionSamplersUseCase
+import com.shifthackz.aisdv1.domain.usecase.sdscript.IsADetailerAvailableUseCase
 import com.shifthackz.aisdv1.domain.usecase.settings.GetConfigurationUseCase
+import com.shifthackz.aisdv1.domain.usecase.wakelock.AcquireWakelockUseCase
+import com.shifthackz.aisdv1.domain.usecase.wakelock.ReleaseWakeLockUseCase
 import com.shifthackz.aisdv1.presentation.components.core.GenerationFormUpdateEvent
 import com.shifthackz.aisdv1.presentation.generation.img2img.ImageToImageIntent
 import com.shifthackz.aisdv1.presentation.generation.img2img.ImageToImageViewModel
 import com.shifthackz.aisdv1.presentation.generation.img2img.toImageToImageIntent
+import com.shifthackz.aisdv1.presentation.generation.model.GenerationModal
 import com.shifthackz.aisdv1.presentation.generation.txt2img.TextToImageIntent
 import com.shifthackz.aisdv1.presentation.generation.txt2img.TextToImageViewModel
 import com.shifthackz.aisdv1.presentation.generation.txt2img.toTextToImageIntent
@@ -34,6 +42,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -51,6 +60,10 @@ import kotlinx.coroutines.flow.emptyFlow
  * @param nativeSeedValidator Validator configured for native providers, independently supplied by seed tests.
  * @param easyDiffusionSeedValidator Validator configured for the Easy Diffusion unsigned 32-bit seed range.
  * @param formUpdates Shared history-to-form channel, optionally populated before the ViewModel starts.
+ * @param getArliModels Model catalog request for an active ArliAI account.
+ * @param getForgeModules Module discovery request for the configured Forge endpoint.
+ * @param getADetailerAvailability Detects the ADetailer extension on the active endpoint.
+ * @param generationProgress Running generation and status streams controlled by progress-focused tests.
  *
  * @author Dmitriy Moroz
  */
@@ -65,6 +78,10 @@ internal class SamplerRecoveryViewModelFixture(
     nativeSeedValidator: SeedValidator = seedValidator,
     easyDiffusionSeedValidator: SeedValidator = seedValidator,
     formUpdates: GenerationFormUpdateEvent = GenerationFormUpdateEvent(),
+    getArliModels: FetchAndGetArliAiModelsUseCase = mockk(),
+    getForgeModules: GetForgeModulesUseCase = mockk { coEvery { this@mockk.invoke() } returns emptyList() },
+    getADetailerAvailability: IsADetailerAvailableUseCase = mockk { coEvery { this@mockk.invoke() } returns false },
+    generationProgress: GenerationProgressStreams? = null,
 ) {
     val settings = MutableStateFlow(Settings(serverUrl = "http://server-a:7860"))
     val errors = mutableListOf<Throwable>()
@@ -92,16 +109,30 @@ internal class SamplerRecoveryViewModelFixture(
         }
     }
     private val hordeStatus = mockk<ObserveHordeProcessStatusUseCase> {
-        every { this@mockk.invoke() } returns emptyFlow()
+        every { this@mockk.invoke() } returns (generationProgress?.horde ?: emptyFlow())
     }
     private val localStatus = mockk<ObserveLocalDiffusionProcessStatusUseCase> {
         every { this@mockk.invoke() } returns emptyFlow()
+    }
+    private val acquireWakeLock = mockk<AcquireWakelockUseCase> {
+        every { this@mockk.invoke(any()) } returns Result.success(Unit)
+    }
+    private val releaseWakeLock = mockk<ReleaseWakeLockUseCase> {
+        every { this@mockk.invoke() } returns Result.success(Unit)
+    }
+    private val wakeLock = object : WakeLockInterActor {
+        override val acquireWakelockUseCase = acquireWakeLock
+        override val releaseWakeLockUseCase = releaseWakeLock
     }
     private val textToImage: TextToImageViewModel?
     private val imageToImage: ImageToImageViewModel?
 
     val state: GenerationInputFormState
         get() = textToImage?.state?.value ?: checkNotNull(imageToImage).state.value
+
+    val modal: GenerationModal
+        get() = textToImage?.state?.value?.screenModal
+            ?: checkNotNull(imageToImage).state.value.screenModal
 
     init {
         if (type == AiGenerationResult.Type.TEXT_TO_IMAGE) {
@@ -114,50 +145,64 @@ internal class SamplerRecoveryViewModelFixture(
                 },
                 observeMnnProcessStatusUseCase = mockk { every { this@mockk.invoke() } returns emptyFlow() },
                 remoteGenerationProgressGateway = mockk {
-                    every { observe() } returns flowOf(
-                        emptyList()
-                    )
+                    every { observe() } returns (generationProgress?.remote ?: flowOf(emptyList()))
                 },
-                observeEasyDiffusionProgressUseCase = mockk { every { this@mockk.invoke() } returns emptyFlow() },
+                observeEasyDiffusionProgressUseCase = mockk {
+                    every { this@mockk.invoke() } returns (generationProgress?.easyDiffusion
+                        ?: emptyFlow())
+                },
                 nativeGenerationGateway = mockk {
-                    every { observeStage(any()) } returns emptyFlow()
-                    every { observeStatus(any()) } returns emptyFlow()
+                    every { observeStage(any()) } answers {
+                        generationProgress?.stages?.get(firstArg()) ?: emptyFlow()
+                    }
+                    every { observeStatus(any()) } answers {
+                        generationProgress?.nativeProgress?.get(
+                            firstArg()
+                        ) ?: emptyFlow()
+                    }
                 },
                 diagnostics = mockk(relaxed = true),
                 dispatchersProvider = dispatchers,
                 getConfigurationUseCase = configuration,
                 getStableDiffusionSamplersUseCase = getSamplers,
-                getForgeModulesUseCase = mockk { coEvery { this@mockk.invoke() } returns emptyList() },
-                fetchAndGetArliAiModelsUseCase = mockk(),
-                isADetailerAvailableUseCase = mockk { coEvery { this@mockk.invoke() } returns false },
-                textToImageUseCase = mockk(),
+                getForgeModulesUseCase = getForgeModules,
+                fetchAndGetArliAiModelsUseCase = getArliModels,
+                isADetailerAvailableUseCase = getADetailerAvailability,
+                textToImageUseCase = mockk {
+                    if (generationProgress != null) coEvery { this@mockk.invoke(any()) } coAnswers { awaitCancellation() }
+                },
                 saveGenerationResultUseCase = mockk(),
                 saveLastResultToCacheUseCase = mockk(),
-                interruptSourceGenerationUseCase = mockk(),
+                interruptSourceGenerationUseCase = mockk(relaxUnitFun = true),
                 observeHordeProcessStatusUseCase = hordeStatus,
                 observeLocalDiffusionProcessStatusUseCase = localStatus,
                 observeStableDiffusionCppProcessStatusUseCase = mockk<ObserveStableDiffusionCppProcessStatusUseCase> {
                     every { this@mockk.invoke() } returns emptyFlow()
                 },
                 observeCoreMlProcessStatusUseCase = mockk<ObserveCoreMlProcessStatusUseCase> {
-                    every { this@mockk.invoke() } returns emptyFlow()
+                    every { this@mockk.invoke() } returns (generationProgress?.coreMl
+                        ?: emptyFlow())
                 },
                 observeBonsaiProcessStatusUseCase = mockk<ObserveBonsaiProcessStatusUseCase> {
                     every { this@mockk.invoke() } returns emptyFlow()
                 },
                 preferenceManager = preferences,
                 backgroundTaskManager = mockk(),
-                backgroundWorkObserver = mockk(),
-                wakeLockInterActor = mockk(),
-                platformServices = mockk(),
+                backgroundWorkObserver = mockk { every { hasActiveTasks() } returns false },
+                wakeLockInterActor = wakeLock,
+                platformServices = mockk { every { supportsBackgroundGeneration } returns false },
                 buildInfoProvider = BuildInfoProvider.stub,
                 generationFormUpdateEvent = formUpdates,
-                dimensionValidator = mockk(),
+                dimensionValidator = mockk {
+                    every { this@mockk.invoke(any()) } returns ValidationResult(
+                        isValid = true
+                    )
+                },
                 seedValidator = seedValidator,
                 nativeSeedValidator = nativeSeedValidator,
                 mnnSeedValidator = nativeSeedValidator,
                 easyDiffusionSeedValidator = easyDiffusionSeedValidator,
-                evaluateGenerationBenchmarkUseCase = { mockk() },
+                evaluateGenerationBenchmarkUseCase = { mockk { coEvery { this@mockk.invoke(any()) } returns LocalGenerationGateResult.Ready } },
                 recordBenchmarkPromptAnswerUseCase = { mockk() },
                 suppressBenchmarkWarningsUseCase = { mockk() },
                 imageSaver = mockk(),
@@ -175,39 +220,49 @@ internal class SamplerRecoveryViewModelFixture(
             textToImage = null
             imageToImage = ImageToImageViewModel(
                 remoteGenerationProgressGateway = mockk {
-                    every { observe() } returns flowOf(
-                        emptyList()
-                    )
+                    every { observe() } returns (generationProgress?.remote ?: flowOf(emptyList()))
                 },
-                observeEasyDiffusionProgressUseCase = mockk { every { this@mockk.invoke() } returns emptyFlow() },
+                observeEasyDiffusionProgressUseCase = mockk {
+                    every { this@mockk.invoke() } returns (generationProgress?.easyDiffusion
+                        ?: emptyFlow())
+                },
                 originalImageBudget = OriginalImageBudget(32 * 1024 * 1024, 16_777_216L),
                 diagnostics = mockk(relaxed = true),
                 dispatchersProvider = dispatchers,
                 getConfigurationUseCase = configuration,
                 getStableDiffusionSamplersUseCase = getSamplers,
-                getForgeModulesUseCase = mockk { coEvery { this@mockk.invoke() } returns emptyList() },
-                fetchAndGetArliAiModelsUseCase = mockk(),
-                isADetailerAvailableUseCase = mockk { coEvery { this@mockk.invoke() } returns false },
+                getForgeModulesUseCase = getForgeModules,
+                fetchAndGetArliAiModelsUseCase = getArliModels,
+                isADetailerAvailableUseCase = getADetailerAvailability,
                 getRandomImageUseCase = mockk(),
-                imageToImageUseCase = mockk(),
+                imageToImageUseCase = mockk {
+                    if (generationProgress != null) coEvery { this@mockk.invoke(any()) } coAnswers { awaitCancellation() }
+                },
                 saveGenerationResultUseCase = mockk(),
                 saveLastResultToCacheUseCase = mockk(),
-                interruptSourceGenerationUseCase = mockk(),
+                interruptSourceGenerationUseCase = mockk(relaxUnitFun = true),
                 observeHordeProcessStatusUseCase = hordeStatus,
-                observeCoreMlProcessStatusUseCase = mockk<ObserveCoreMlProcessStatusUseCase> { every { this@mockk.invoke() } returns emptyFlow() },
+                observeCoreMlProcessStatusUseCase = mockk<ObserveCoreMlProcessStatusUseCase> {
+                    every { this@mockk.invoke() } returns (generationProgress?.coreMl
+                        ?: emptyFlow())
+                },
                 observeLocalDiffusionProcessStatusUseCase = localStatus,
                 preferenceManager = preferences,
                 backgroundTaskManager = mockk(),
-                backgroundWorkObserver = mockk(),
-                wakeLockInterActor = mockk(),
-                platformServices = mockk(),
+                backgroundWorkObserver = mockk { every { hasActiveTasks() } returns false },
+                wakeLockInterActor = wakeLock,
+                platformServices = mockk { every { supportsBackgroundGeneration } returns false },
                 buildInfoProvider = BuildInfoProvider.stub,
                 generationFormUpdateEvent = formUpdates,
-                dimensionValidator = mockk(),
+                dimensionValidator = mockk {
+                    every { this@mockk.invoke(any()) } returns ValidationResult(
+                        isValid = true
+                    )
+                },
                 seedValidator = seedValidator,
                 nativeSeedValidator = nativeSeedValidator,
                 easyDiffusionSeedValidator = easyDiffusionSeedValidator,
-                evaluateGenerationBenchmarkUseCase = { mockk() },
+                evaluateGenerationBenchmarkUseCase = { mockk { coEvery { this@mockk.invoke(any()) } returns LocalGenerationGateResult.Ready } },
                 recordBenchmarkPromptAnswerUseCase = { mockk() },
                 suppressBenchmarkWarningsUseCase = { mockk() },
                 imageSaver = mockk(),
@@ -239,6 +294,30 @@ internal class SamplerRecoveryViewModelFixture(
     fun retry() {
         textToImage?.processIntent(TextToImageIntent.RetrySamplers)
         imageToImage?.processIntent(ImageToImageIntent.RetrySamplers)
+    }
+
+    /**
+     * Submits the current form through the same confirmation intent as the screen.
+     *
+     * @param inputBase64 Source image supplied when the active form edits an image.
+     * @author Dmitriy Moroz
+     */
+    fun generate(inputBase64: String) {
+        textToImage?.processIntent(TextToImageIntent.Generate)
+        imageToImage?.let {
+            it.processIntent(ImageToImageIntent.ApplyImageInput(inputBase64))
+            it.processIntent(ImageToImageIntent.Generate)
+        }
+    }
+
+    /**
+     * Requests cancellation through the active screen's generation controls.
+     *
+     * @author Dmitriy Moroz
+     */
+    fun cancel() {
+        textToImage?.processIntent(TextToImageIntent.CancelGeneration)
+        imageToImage?.processIntent(ImageToImageIntent.CancelGeneration)
     }
 
     /**

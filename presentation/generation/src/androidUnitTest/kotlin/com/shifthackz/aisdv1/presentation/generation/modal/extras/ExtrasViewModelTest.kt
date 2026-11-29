@@ -1,5 +1,6 @@
 package com.shifthackz.aisdv1.presentation.generation.modal.extras
 
+import androidx.lifecycle.viewModelScope
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.domain.entity.ServerSource
 import com.shifthackz.aisdv1.domain.preference.PreferenceManager
@@ -10,33 +11,55 @@ import com.shifthackz.aisdv1.presentation.generation.mocks.mockStableDiffusionLo
 import com.shifthackz.aisdv1.presentation.components.model.ErrorState
 import com.shifthackz.aisdv1.presentation.components.model.ExtraType
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 
 
-@Ignore("ToDo: Investigate why sometimes tests fail on remote worker due to race-conditions.")
+/**
+ * Exercises LoRA and hypernetwork prompts with deterministic catalog and effect dispatch.
+ *
+ * @author Dmitriy Moroz
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ExtrasViewModelTest {
 
+    private val dispatcher = StandardTestDispatcher()
+    private var activeViewModel: ExtrasViewModel? = null
     private val stubException = Throwable("Something went wrong.")
     private val stubFetchAndGetLorasUseCase = mockk<FetchAndGetLorasUseCase>()
     private val stubFetchAndGetHyperNetworksUseCase = mockk<FetchAndGetHyperNetworksUseCase>()
     private val stubPreferenceManager = mockk<PreferenceManager>()
+    private val errors = mutableListOf<Throwable>()
 
     @Before
     fun initialize() {
+        Dispatchers.setMain(dispatcher)
         every {
             stubPreferenceManager.source
         } returns ServerSource.AUTOMATIC1111
+    }
+
+    @After
+    fun close() {
+        activeViewModel?.viewModelScope?.cancel()
+        Dispatchers.resetMain()
     }
 
     @Test
@@ -119,7 +142,7 @@ class ExtrasViewModelTest {
                 prompt = "prompt <lora:alias_5598:1>",
                 negativePrompt = "negative",
             )
-            val actual = viewModel.effect.firstOrNull()
+            val actual = withTimeout(1000) { viewModel.effect.first() }
             // Then
             Assert.assertEquals(expected, actual)
 
@@ -139,7 +162,7 @@ class ExtrasViewModelTest {
             advanceUntilIdle()
 
             val expected = ExtrasEffect.Close
-            val actual = viewModel.effect.firstOrNull()
+            val actual = withTimeout(1000) { viewModel.effect.first() }
             // Then
             Assert.assertEquals(expected, actual)
 
@@ -165,6 +188,62 @@ class ExtrasViewModelTest {
 
         }
 
+    @Test
+    fun `given a hypernetwork catalog opens, existing and new network choices are toggled, expected prompt preserves chosen network name`() =
+        runTest {
+            // Given
+            mockInitialData()
+            val names = mockStableDiffusionHyperNetworks.map { it.name }
+            val prompts = createViewModel(
+                type = ExtraType.HyperNet,
+                prompt = "forest, <hyper_net:${names.first()}:0.5>",
+            )
+            advanceUntilIdle()
+            val (existing, replacement) = prompts.state.value.loras
+            Assert.assertTrue(existing.isApplied)
+            Assert.assertEquals("0.5", existing.value)
+            Assert.assertNull(existing.alias)
+
+            // When
+            prompts.processIntent(ExtrasIntent.ToggleItem(existing))
+            prompts.processIntent(ExtrasIntent.ToggleItem(replacement))
+            prompts.processIntent(ExtrasIntent.ApplyPrompts)
+            val effect = withTimeout(1000) { prompts.effect.first() }
+
+            // Then
+            Assert.assertEquals(
+                ExtrasEffect.ApplyPrompts("forest, <hyper_net:${names.last()}:1>", "negative"),
+                effect,
+            )
+            Assert.assertFalse(prompts.state.value.loras.first().isApplied)
+            Assert.assertTrue(prompts.state.value.loras.last().isApplied)
+            coVerify(exactly = 0) { stubFetchAndGetLorasUseCase() }
+            coVerify(exactly = 1) { stubFetchAndGetHyperNetworksUseCase() }
+        }
+
+    @Test
+    fun `given the provider cannot load hypernetworks, its chooser finishes loading, expected visible catalog failure and original cause`() =
+        runTest {
+            // Given
+            val failure = IllegalStateException("Hypernetwork catalog unavailable")
+            coEvery { stubFetchAndGetHyperNetworksUseCase() } throws failure
+
+            // When
+            val viewModel = createViewModel(type = ExtraType.HyperNet)
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertFalse(viewModel.state.value.loading)
+            Assert.assertEquals(ErrorState.Generic, viewModel.state.value.error)
+            Assert.assertEquals(listOf<Throwable>(failure), errors)
+            coVerify(exactly = 0) { stubFetchAndGetLorasUseCase() }
+        }
+
+    /**
+     * Supplies independent provider catalogs for each extra category.
+     *
+     * @author Dmitriy Moroz
+     */
     private fun mockInitialData() {
         coEvery {
             stubFetchAndGetLorasUseCase()
@@ -175,7 +254,17 @@ class ExtrasViewModelTest {
         } returns mockStableDiffusionHyperNetworks
     }
 
-    private fun TestScope.createViewModel(): ExtrasViewModel {
+    /**
+     * Starts the actual extra chooser with a saved prompt and selected extra category.
+     *
+     * @param type Category whose catalog is requested.
+     * @param prompt Original positive prompt containing any applied extras.
+     * @author Dmitriy Moroz
+     */
+    private fun TestScope.createViewModel(
+        type: ExtraType = ExtraType.Lora,
+        prompt: String = "prompt <lora:alias_5598:1>",
+    ): ExtrasViewModel {
         val dispatcher = StandardTestDispatcher(testScheduler)
         return ExtrasViewModel(
             diagnostics = mockk(relaxed = true),
@@ -183,10 +272,11 @@ class ExtrasViewModelTest {
             fetchAndGetLorasUseCase = stubFetchAndGetLorasUseCase,
             fetchAndGetHyperNetworksUseCase = stubFetchAndGetHyperNetworksUseCase,
             preferenceManager = stubPreferenceManager,
-            prompt = "prompt <lora:alias_5598:1>",
+            prompt = prompt,
             negativePrompt = "negative",
-            type = ExtraType.Lora,
-        )
+            type = type,
+            onError = errors::add,
+        ).also { activeViewModel = it }
     }
 
     private fun testDispatchersProvider(dispatcher: CoroutineDispatcher) =

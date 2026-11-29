@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModelStore
 import com.shifthackz.aisdv1.core.common.appbuild.BuildInfoProvider
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.core.common.time.TimeProvider
+import com.shifthackz.aisdv1.core.localization.Localization
+import com.shifthackz.aisdv1.core.model.asUiText
 import com.shifthackz.aisdv1.core.navigation.router.UpscalerRouter
 import com.shifthackz.aisdv1.domain.entity.AiGenerationResult
 import com.shifthackz.aisdv1.domain.entity.NativeGenerationStage
@@ -12,12 +14,17 @@ import com.shifthackz.aisdv1.domain.gateway.GenerationRestoreGate
 import com.shifthackz.aisdv1.domain.interactor.wakelock.WakeLockInterActor
 import com.shifthackz.aisdv1.domain.gateway.UpscalerGateway
 import com.shifthackz.aisdv1.domain.preference.PreferenceManager
+import com.shifthackz.aisdv1.domain.usecase.caching.SaveLastResultToCacheUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.GetRandomImageUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.FinalizeGenerationUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.UpscaleImageUseCase
 import com.shifthackz.aisdv1.domain.usecase.generation.ReadUpscalerImageUseCase
 import com.shifthackz.aisdv1.domain.entity.ProcessedImage
 import com.shifthackz.aisdv1.domain.usecase.generation.GetUpscalerOutputSizeUseCase
+import com.shifthackz.aisdv1.domain.usecase.generation.SaveGenerationResultUseCase
+import com.shifthackz.aisdv1.presentation.generation.img2img.ImageToImagePickResult
+import com.shifthackz.aisdv1.presentation.generation.img2img.ImageToImagePickSource
+import com.shifthackz.aisdv1.presentation.generation.img2img.ImageToImagePlatformActions
 import com.shifthackz.aisdv1.presentation.generation.model.GenerationModal
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -28,8 +35,9 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -64,6 +72,10 @@ class UpscalerViewModelTest(private val isAutoSaveEnabled: Boolean) {
     private val preferences = mockk<PreferenceManager>()
     private val outputSize = mockk<GetUpscalerOutputSizeUseCase>()
     private val wakeLock = mockk<WakeLockInterActor>(relaxed = true)
+    private val picker = mockk<ImageToImagePlatformActions>()
+    private val save = mockk<SaveGenerationResultUseCase>()
+    private val cache = mockk<SaveLastResultToCacheUseCase>()
+    private val stages = MutableStateFlow(NativeGenerationStage.PREPARING)
 
     @Before
     fun setUp() {
@@ -123,12 +135,17 @@ class UpscalerViewModelTest(private val isAutoSaveEnabled: Boolean) {
             // When
             viewModel.processIntent(UpscalerIntent.Run)
             runCurrent()
+            stages.value = NativeGenerationStage.DENOISING
+            runCurrent()
             val progress = viewModel.state.value.screenModal
             pending.complete(Unit)
             advanceUntilIdle()
 
             // Then
-            assertTrue(progress is GenerationModal.Generating)
+            assertEquals(
+                NativeGenerationStage.DENOISING,
+                (progress as GenerationModal.Generating).nativeStage
+            )
             val result = viewModel.state.value.screenModal as GenerationModal.Image.Single
             assertEquals(isAutoSaveEnabled, result.autoSaveEnabled)
             assertEquals("enlarged", result.result.image)
@@ -291,6 +308,186 @@ class UpscalerViewModelTest(private val isAutoSaveEnabled: Boolean) {
             coVerify(exactly = 0) { finalize(any()) }
         }
 
+    @Test
+    fun `given the original upscaler image comes from the camera, selection completes, expected original proportions preserved and image can be cleared`() =
+        runTest {
+            // Given
+            val encoded = Base64.encode(byteArrayOf(1, 2, 3))
+            coEvery {
+                picker.pickImage(
+                    ImageToImagePickSource.Camera,
+                    false
+                )
+            } returns ImageToImagePickResult.Selected(encoded)
+            every { readImage(encoded) } returns ProcessedImage(encoded, 640, 320)
+            val model = createViewModel()
+
+            // When
+            model.processIntent(UpscalerIntent.PickImage(ImageToImagePickSource.Camera))
+            advanceUntilIdle()
+            val selection = model.state.value
+            model.processIntent(UpscalerIntent.ClearImage)
+
+            // Then
+            assertEquals(encoded, selection.image)
+            assertEquals(640, selection.width)
+            assertEquals(320, selection.height)
+            assertFalse(selection.isPickingImage)
+            assertEquals("", model.state.value.image)
+            assertEquals(0, model.state.value.width)
+            assertEquals(0, model.state.value.height)
+        }
+
+    @Test
+    fun `given the upscaler has a selected original, gallery picker is cancelled, expected previous image retained and no error`() =
+        runTest {
+            // Given
+            coEvery {
+                picker.pickImage(
+                    ImageToImagePickSource.Gallery,
+                    false
+                )
+            } returns ImageToImagePickResult.Cancelled
+            val model = createViewModel()
+            model.processIntent(UpscalerIntent.SelectImage("existing"))
+            advanceUntilIdle()
+
+            // When
+            model.processIntent(UpscalerIntent.PickImage(ImageToImagePickSource.Gallery))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals("existing", model.state.value.image)
+            assertFalse(model.state.value.isPickingImage)
+            assertEquals(GenerationModal.None, model.state.value.screenModal)
+            verify(exactly = 1) { readImage(any()) }
+        }
+
+    @Test
+    fun `given an upscaler picker cannot be opened, Camera is pressed, expected unavailable message and idle input`() =
+        runTest {
+            // Given
+            coEvery {
+                picker.pickImage(
+                    ImageToImagePickSource.Camera,
+                    false
+                )
+            } returns ImageToImagePickResult.Unsupported
+            val model = createViewModel()
+
+            // When
+            model.processIntent(UpscalerIntent.PickImage(ImageToImagePickSource.Camera))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(
+                GenerationModal.Error(
+                    Localization.string("upscaler_unavailable").asUiText()
+                ), model.state.value.screenModal
+            )
+            assertFalse(model.state.value.isPickingImage)
+            verify(exactly = 0) { readImage(any()) }
+        }
+
+    @Test
+    fun `given native photo acquisition fails, its picker returns a message, expected failure surfaced without replacing the image`() =
+        runTest {
+            // Given
+            val reason = "Photo unavailable"
+            coEvery {
+                picker.pickImage(
+                    ImageToImagePickSource.Gallery,
+                    false
+                )
+            } returns ImageToImagePickResult.Failed(reason)
+            val model = createViewModel()
+
+            // When
+            model.processIntent(UpscalerIntent.PickImage(ImageToImagePickSource.Gallery))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.Error(reason.asUiText()), model.state.value.screenModal)
+            assertEquals("", model.state.value.image)
+            assertFalse(model.state.value.isPickingImage)
+        }
+
+    @Test
+    fun `given an upscaled result is being saved, Save is pressed again, expected one gallery write and modal closes on completion`() =
+        runTest {
+            // Given
+            val (model, result) = completeUpscale()
+            val pending = CompletableDeferred<Long>()
+            coEvery { save(result) } coAnswers { pending.await() }
+
+            // When
+            model.processIntent(UpscalerIntent.SaveResults(listOf(result)))
+            runCurrent()
+            model.processIntent(UpscalerIntent.SaveResults(listOf(result)))
+            pending.complete(86L)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.None, model.state.value.screenModal)
+            coVerify(exactly = 1) { save(result) }
+        }
+
+    @Test
+    fun `given an upscaled result can be opened from gallery or reported, each action is picked, expected cached identity used for both`() =
+        runTest {
+            // Given
+            val (model, result) = completeUpscale()
+            val cached = result.copy(id = 87)
+            coEvery { cache(result) } returns cached
+
+            // When
+            model.processIntent(UpscalerIntent.ViewResult(result))
+            advanceUntilIdle()
+            model.processIntent(UpscalerIntent.ReportResult(result))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.None, model.state.value.screenModal)
+            verify(exactly = 1) { router.navigateToGalleryDetails(cached.id) }
+            verify(exactly = 1) { router.navigateToReportImage(cached.id) }
+            coVerify(exactly = 2) { cache(result) }
+        }
+
+    @Test
+    fun `given caching an upscaled result fails, Report is pressed, expected error and no navigation`() =
+        runTest {
+            // Given
+            val (model, result) = completeUpscale()
+            val reason = "Cannot open cached result"
+            coEvery { cache(result) } throws IllegalStateException(reason)
+
+            // When
+            model.processIntent(UpscalerIntent.ReportResult(result))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.Error(reason.asUiText()), model.state.value.screenModal)
+            verify(exactly = 0) { router.navigateToReportImage(any()) }
+        }
+
+    /**
+     * Runs the normal upscaler pathway through its result modal with a controlled inference result.
+     *
+     * @author Dmitriy Moroz
+     */
+    private fun TestScope.completeUpscale(): Pair<UpscalerViewModel, AiGenerationResult> {
+        coEvery { upscale(any(), any()) } coAnswers {
+            firstArg<AiGenerationResult>().copy(image = "upscaled", width = 1024, height = 1024)
+        }
+        val model = createViewModel()
+        model.processIntent(UpscalerIntent.SelectImage("original"))
+        advanceUntilIdle()
+        model.processIntent(UpscalerIntent.ConfigureModel(UpscalerConfiguration("model")))
+        model.processIntent(UpscalerIntent.Run)
+        advanceUntilIdle()
+        return model to (model.state.value.screenModal as GenerationModal.Image.Single).result
+    }
+
     /**
      * Creates a retained operation owner whose collectors are cleared after each test.
      *
@@ -298,7 +495,7 @@ class UpscalerViewModelTest(private val isAutoSaveEnabled: Boolean) {
      */
     private fun createViewModel(): UpscalerViewModel {
         val gateway = mockk<UpscalerGateway> {
-            every { observeStage() } returns flowOf(NativeGenerationStage.PREPARING)
+            every { observeStage() } returns stages
         }
         val dispatchers = mockk<DispatchersProvider> {
             every { io } returns dispatcher
@@ -317,12 +514,12 @@ class UpscalerViewModelTest(private val isAutoSaveEnabled: Boolean) {
             outputSize = outputSize,
             upscale = upscale,
             finalize = finalize,
-            save = mockk(relaxed = true),
-            cache = mockk(relaxed = true),
+            save = save,
+            cache = cache,
             randomImage = random,
             time = time,
             restoreGate = gate,
-            picker = mockk(),
+            picker = picker,
             router = router,
             buildInfo = BuildInfoProvider.stub,
             gateway = gateway,

@@ -166,6 +166,7 @@ dependencies {
     implementation(libs.shifthackz.catppuccin.legacy)
     implementation(libs.androidx.work.runtime)
     testImplementation(libs.test.junit)
+    testImplementation(project(":core:ui"))
     testImplementation(libs.test.mockk)
     testImplementation(libs.test.coroutines)
     testImplementation(libs.test.roboelectric)

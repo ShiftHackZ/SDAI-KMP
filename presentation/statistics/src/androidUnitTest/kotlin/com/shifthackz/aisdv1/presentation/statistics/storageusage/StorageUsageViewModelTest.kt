@@ -44,6 +44,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -68,6 +70,7 @@ class StorageUsageViewModelTest {
     private val getCachedLocalModelCatalogUseCase = mockk<GetCachedLocalModelCatalogUseCase>()
     private val deleteModelUseCase = mockk<DeleteModelUseCase>()
     private val storageUsageObserver = FakeStorageUsageObserver()
+    private val errors = mutableListOf<Throwable>()
     private val router = TestStorageUsageRouter()
     private val platformActions = TestStorageUsagePlatformActions()
     private var onnxModels = emptyList<LocalAiModel>()
@@ -388,6 +391,142 @@ class StorageUsageViewModelTest {
 
     }
 
+    @Test
+    fun `given storage has no enabled rows, clear requests are submitted, expected no confirmation or deletion`() =
+        runTest {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(StorageUsageIntent.RequestClearCategory(UsageCategory.GALLERY))
+            viewModel.processIntent(StorageUsageIntent.RequestClearAll)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(StorageUsageModal.None, viewModel.state.value.screenModal)
+            assertEquals(0L, viewModel.state.value.usage.totalBytes)
+            coVerify(exactly = 0) { deleteAllGalleryUseCase() }
+            coVerify(exactly = 0) { deleteModelUseCase(any()) }
+        }
+
+    @Test
+    fun `given a storage confirmation was opened, the user dismisses it, expected cache retained and dialog closed`() =
+        runTest {
+            // Given
+            platformActions.appCacheBytes = 2048
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            viewModel.processIntent(StorageUsageIntent.RequestClearCategory(UsageCategory.CACHE))
+
+            // When
+            viewModel.processIntent(StorageUsageIntent.DismissDialog)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(StorageUsageModal.None, viewModel.state.value.screenModal)
+            assertEquals(2048L, viewModel.state.value.usage.totalBytes)
+            assertEquals(2048L, platformActions.appCacheBytes)
+        }
+
+    @Test
+    fun `given storage usage is open, a traffic category is selected and cleared, expected storage state and deletion unchanged`() =
+        runTest {
+            // Given
+            platformActions.appCacheBytes = 2048
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(StorageUsageIntent.SelectCategory(UsageCategory.TRAFFIC_INFERENCE))
+            viewModel.processIntent(StorageUsageIntent.RequestClearCategory(UsageCategory.TRAFFIC_INFERENCE))
+            viewModel.processIntent(StorageUsageIntent.ConfirmClearCategory(UsageCategory.TRAFFIC_INFERENCE))
+            advanceUntilIdle()
+
+            // Then
+            assertNull(viewModel.state.value.usage.selectedCategory)
+            assertEquals(StorageUsageModal.None, viewModel.state.value.screenModal)
+            assertEquals(2048L, platformActions.appCacheBytes)
+            coVerify(exactly = 0) { deleteAllGalleryUseCase() }
+            coVerify(exactly = 0) { deleteModelUseCase(any()) }
+        }
+
+    @Test
+    fun `given gallery storage is selected for clearing, the database delete fails, expected measured usage retained and loading cleared`() =
+        runTest {
+            // Given
+            coEvery { getAllGalleryUseCase() } returns listOf(mockAiGenerationResult.copy(image = "aW1hZ2U="))
+            val failure = IllegalStateException("Gallery database is unavailable")
+            coEvery { deleteAllGalleryUseCase() } throws failure
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            val previous = viewModel.state.value.usage.totalBytes
+            viewModel.processIntent(StorageUsageIntent.RequestClearCategory(UsageCategory.GALLERY))
+
+            // When
+            viewModel.processIntent(StorageUsageIntent.ConfirmClearCategory(UsageCategory.GALLERY))
+            advanceUntilIdle()
+
+            // Then
+            assertTrue(previous > 0)
+            assertEquals(previous, viewModel.state.value.usage.totalBytes)
+            assertEquals(StorageUsageModal.None, viewModel.state.value.screenModal)
+            assertFalse(viewModel.state.value.usage.loading)
+            assertEquals(listOf(failure), errors)
+        }
+
+    @Test
+    fun `given cache and gallery have stored data, only the gallery is confirmed, expected cache left alone and gallery usage refreshed`() =
+        runTest {
+            // Given
+            platformActions.appCacheBytes = 2048
+            var galleryBytes = 512L
+            coEvery { galleryReads.storageBytes() } answers { galleryBytes }
+            coEvery { deleteAllGalleryUseCase() } coAnswers { galleryBytes = 0L }
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(StorageUsageIntent.ConfirmClearAll(listOf(UsageCategory.GALLERY)))
+            advanceUntilIdle()
+
+            // Then
+            assertFalse(viewModel.state.value.usage.loading)
+            assertEquals(2048L, viewModel.state.value.usage.totalBytes)
+            assertEquals(2048L, platformActions.appCacheBytes)
+            coVerify(exactly = 1) { deleteAllGalleryUseCase() }
+            coVerify(exactly = 0) { deleteModelUseCase(any()) }
+        }
+
+    @Test
+    fun `given gallery deletion in a confirmed bulk clear fails, the action completes, expected previous totals and error reported`() =
+        runTest {
+            // Given
+            coEvery { galleryReads.storageBytes() } returns 512
+            val failure = IllegalStateException("Failed to clear gallery")
+            coEvery { deleteAllGalleryUseCase() } throws failure
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            val previous = viewModel.state.value.usage.totalBytes
+
+            // When
+            viewModel.processIntent(StorageUsageIntent.ConfirmClearAll(listOf(UsageCategory.GALLERY)))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(previous, viewModel.state.value.usage.totalBytes)
+            assertFalse(viewModel.state.value.usage.loading)
+            assertEquals(StorageUsageModal.None, viewModel.state.value.screenModal)
+            assertEquals(listOf(failure), errors)
+        }
+
+    /**
+     * Runs the storage observer and ViewModel jobs on the same test scheduler.
+     *
+     * @param buildInfoProvider Platform and build capabilities used for catalog filtering.
+     *
+     * @author Dmitriy Moroz
+     */
     private fun TestScope.createViewModel(
         buildInfoProvider: BuildInfoProvider = TestBuildInfoProvider,
     ): StorageUsageViewModel {
@@ -415,6 +554,7 @@ class StorageUsageViewModelTest {
             buildInfoProvider = buildInfoProvider,
             router = router,
             platformActions = platformActions,
+            onError = { errors += it },
         )
     }
 }

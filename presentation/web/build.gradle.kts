@@ -12,6 +12,7 @@ android {
             )
         }
         isReturnDefaultValues = true
+        isIncludeAndroidResources = true
     }
 }
 
@@ -43,8 +44,14 @@ kotlin {
             implementation(libs.test.junit)
             implementation(libs.test.mockk)
             implementation(libs.test.coroutines)
+            implementation(libs.test.roboelectric)
+            implementation(libs.test.compose.junit)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.test.compose.manifest)
 }
 
 // Reports describe compiler stability/skipping decisions; they do not measure frame performance.

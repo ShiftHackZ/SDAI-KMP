@@ -1,10 +1,12 @@
 package com.shifthackz.aisdv1.data.preference
 
+import com.shifthackz.aisdv1.core.common.file.LOCAL_DIFFUSION_CUSTOM_PATH
 import com.shifthackz.aisdv1.core.common.schedulers.SchedulersToken
 import com.shifthackz.aisdv1.domain.entity.ColorToken
 import com.shifthackz.aisdv1.domain.entity.DarkThemeToken
 import com.shifthackz.aisdv1.domain.entity.Grid
 import com.shifthackz.aisdv1.domain.entity.HuggingFaceModel
+import com.shifthackz.aisdv1.domain.entity.NetworkTimeout
 import com.shifthackz.aisdv1.domain.entity.ServerSource
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -15,6 +17,11 @@ import org.junit.Assert
 import org.junit.Before
 import org.junit.Test
 
+/**
+ * Checks the production preference mapping, durable round-trips and observer invalidation.
+ *
+ * @author Dmitriy Moroz
+ */
 class PreferenceManagerImplTest {
 
     private lateinit var keyValueStore: InMemoryKeyValueStore
@@ -299,6 +306,192 @@ class PreferenceManagerImplTest {
             Assert.assertTrue(PreferenceManagerImpl(keyValueStore).shouldShowPerformanceOverlay)
         }
 
+    @Test
+    fun `given text and image forms have independent sampling preferences, changes are persisted then reopened, expected each form restores its own settings`() {
+        // Given
+        preferenceManager.textToImageSamplingSteps = 48
+        preferenceManager.textToImageCfgScale = 0f
+        preferenceManager.imageToImageSamplingSteps = 16
+        preferenceManager.imageToImageCfgScale = 5.75f
+
+        // When
+        val reopened = PreferenceManagerImpl(keyValueStore)
+
+        // Then
+        Assert.assertEquals(48, reopened.textToImageSamplingSteps)
+        Assert.assertEquals(0f, reopened.textToImageCfgScale, 0f)
+        Assert.assertEquals(16, reopened.imageToImageSamplingSteps)
+        Assert.assertEquals(5.75f, reopened.imageToImageCfgScale, 0f)
+    }
+
+    @Test
+    fun `given older sampling preferences contain invalid persisted values, generation settings are read, expected defaults restored independently`() {
+        // Given
+        preferenceManager.textToImageSamplingSteps = 0
+        preferenceManager.imageToImageSamplingSteps = -1
+        preferenceManager.textToImageCfgScale = Float.NaN
+        preferenceManager.imageToImageCfgScale = -2f
+
+        // When
+        val reopened = PreferenceManagerImpl(keyValueStore)
+
+        // Then
+        Assert.assertEquals(20, reopened.textToImageSamplingSteps)
+        Assert.assertEquals(20, reopened.imageToImageSamplingSteps)
+        Assert.assertEquals(7f, reopened.textToImageCfgScale, 0f)
+        Assert.assertEquals(7f, reopened.imageToImageCfgScale, 0f)
+    }
+
+    @Test
+    fun `given connection and generation use separate time limits, user picks finite and unlimited values, expected both published and persisted`() =
+        runTest {
+            // Given
+            val previous = preferenceManager.observe().first()
+
+            // When
+            preferenceManager.connectionTimeout = NetworkTimeout.FIVE_MINUTES
+            preferenceManager.generationRequestTimeout = NetworkTimeout.NO_LIMIT
+            val current = PreferenceManagerImpl(keyValueStore).observe().first()
+
+            // Then
+            Assert.assertEquals(NetworkTimeout.TWO_MINUTES, previous.connectionTimeout)
+            Assert.assertEquals(NetworkTimeout.TWO_MINUTES, previous.generationRequestTimeout)
+            Assert.assertEquals(NetworkTimeout.FIVE_MINUTES, current.connectionTimeout)
+            Assert.assertEquals(NetworkTimeout.NO_LIMIT, current.generationRequestTimeout)
+        }
+
+    @Test
+    fun `given setup was saved with separate AUTOMATIC1111 and SwarmUI connections, provider preferences are reopened, expected each prefix and model retained`() {
+        // Given
+        preferenceManager.automatic1111ServerUrl = "https://generation.example.test/a1111/"
+        preferenceManager.sdModel = "a1111-checkpoint"
+        preferenceManager.swarmUiServerUrl = "https://generation.example.test/swarm//"
+        preferenceManager.swarmUiModel = "swarm-checkpoint"
+
+        // When
+        val reopened = PreferenceManagerImpl(keyValueStore)
+
+        // Then
+        Assert.assertEquals(
+            "https://generation.example.test/a1111",
+            reopened.automatic1111ServerUrl
+        )
+        Assert.assertEquals("a1111-checkpoint", reopened.sdModel)
+        Assert.assertEquals("https://generation.example.test/swarm", reopened.swarmUiServerUrl)
+        Assert.assertEquals("swarm-checkpoint", reopened.swarmUiModel)
+    }
+
+    @Test
+    fun `given the user customizes local provider folders and an upscaler, preferences reopen, expected independent model choices`() {
+        // Given
+        Assert.assertEquals(LOCAL_DIFFUSION_CUSTOM_PATH, preferenceManager.localOnnxCustomModelPath)
+        Assert.assertEquals(
+            LOCAL_DIFFUSION_CUSTOM_PATH,
+            preferenceManager.localMediaPipeCustomModelPath
+        )
+        Assert.assertEquals(LOCAL_DIFFUSION_CUSTOM_PATH, preferenceManager.localSdxlCustomModelPath)
+        Assert.assertEquals(
+            LOCAL_DIFFUSION_CUSTOM_PATH,
+            preferenceManager.localCoreMlCustomModelPath
+        )
+        preferenceManager.localOnnxCustomModelPath = "/models/onnx"
+        preferenceManager.localMediaPipeCustomModelPath = "/models/mediapipe"
+        preferenceManager.localSdxlCustomModelPath = "/models/sdcpp"
+        preferenceManager.localCoreMlCustomModelPath = "/models/coreml"
+        preferenceManager.localSdxlModelId = "catalog-gguf"
+        preferenceManager.localCoreMlModelId = "catalog-coreml"
+        preferenceManager.upscalerModelId = "catalog-upscaler"
+
+        // When
+        val reopened = PreferenceManagerImpl(keyValueStore)
+
+        // Then
+        Assert.assertEquals("/models/onnx", reopened.localOnnxCustomModelPath)
+        Assert.assertEquals("/models/mediapipe", reopened.localMediaPipeCustomModelPath)
+        Assert.assertEquals("/models/sdcpp", reopened.localSdxlCustomModelPath)
+        Assert.assertEquals("/models/coreml", reopened.localCoreMlCustomModelPath)
+        Assert.assertEquals("catalog-gguf", reopened.localSdxlModelId)
+        Assert.assertEquals("catalog-coreml", reopened.localCoreMlModelId)
+        Assert.assertEquals("catalog-upscaler", reopened.upscalerModelId)
+    }
+
+    @Test
+    fun `given provider credentials and checkpoint choices are distinct, edited settings are reopened, expected each provider keeps its own values`() =
+        runTest {
+            // Given
+            preferenceManager.openAiApiKey = "official-fixture"
+            preferenceManager.openAiCompatibleUrl = "https://images.example.test/gateway/v1"
+            preferenceManager.openAiCompatibleApiKey = "compatible-fixture"
+            preferenceManager.openAiCompatibleModel = "custom-image-model"
+            preferenceManager.falAiApiKey = "fal-fixture"
+            preferenceManager.arliAiApiKey = "arli-fixture"
+            preferenceManager.arliAiModel = "arli-checkpoint"
+
+            // When
+            val reopened = PreferenceManagerImpl(keyValueStore)
+            val snapshot = reopened.observe().first()
+
+            // Then
+            Assert.assertEquals("official-fixture", reopened.openAiApiKey)
+            Assert.assertEquals(
+                "https://images.example.test/gateway/v1",
+                reopened.openAiCompatibleUrl
+            )
+            Assert.assertEquals("compatible-fixture", reopened.openAiCompatibleApiKey)
+            Assert.assertEquals("custom-image-model", reopened.openAiCompatibleModel)
+            Assert.assertEquals("fal-fixture", reopened.falAiApiKey)
+            Assert.assertEquals("arli-fixture", reopened.arliAiApiKey)
+            Assert.assertEquals("arli-checkpoint", snapshot.arliAiModel)
+        }
+
+    @Test
+    fun `given benchmark prompts and screen dimming are configured, choices are written and opened again, expected durable independent flags`() =
+        runTest {
+            // Given
+            Assert.assertFalse(preferenceManager.localGenerationBenchmarkPromptAnswered)
+            Assert.assertFalse(preferenceManager.benchmarkRecommendationWarningSuppressed)
+            Assert.assertFalse(preferenceManager.shouldDimScreen)
+
+            // When
+            preferenceManager.localGenerationBenchmarkPromptAnswered = true
+            preferenceManager.benchmarkRecommendationWarningSuppressed = true
+            preferenceManager.shouldDimScreen = true
+            val reopened = PreferenceManagerImpl(keyValueStore)
+
+            // Then
+            Assert.assertTrue(reopened.localGenerationBenchmarkPromptAnswered)
+            Assert.assertTrue(reopened.benchmarkRecommendationWarningSuppressed)
+            Assert.assertTrue(reopened.observe().first().shouldDimScreen)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `given an active Settings observer, a configuration transaction writes storage directly and refreshes, expected latest snapshot emitted`() =
+        runTest {
+            // Given
+            val urls = mutableListOf<String>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                preferenceManager.observe().collect { urls.add(it.serverUrl) }
+            }
+            val revisedUrl = "https://restored.example.test/generation"
+            keyValueStore.putConfigurationDurably(
+                mapOf(PreferenceManagerImpl.KEY_SERVER_URL to revisedUrl),
+                emptyMap(),
+            )
+            Assert.assertEquals(listOf(""), urls)
+
+            // When
+            preferenceManager.refresh()
+
+            // Then
+            Assert.assertEquals(listOf("", revisedUrl), urls)
+        }
+
+    /**
+     * Applies the platform preference contract in memory for round-trip and observer tests.
+     *
+     * @author Dmitriy Moroz
+     */
     private class InMemoryKeyValueStore : KeyValueStore {
         override fun retryPendingWrite(): Boolean = false
         override fun contains(key: String): Boolean =

@@ -447,6 +447,47 @@ class ImageToImageActionHandlerTest {
         }
 
     @Test
+    fun `given image editing is generating, random and gallery inputs are requested, expected neither input replaces the captured source`() =
+        runTest {
+            // Given
+            state = state.copy(generating = true, results = listOf(result))
+            val handler = createHandler()
+
+            // When
+            handler.pickRandomImage()
+            handler.pickImage(ImageToImagePickSource.Gallery)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(input, state.imageBase64)
+            assertEquals(listOf(result), state.results)
+            assertFalse(state.pickingImage)
+            coVerify(exactly = 0) { randomImage() }
+            coVerify(exactly = 0) { picker.pickImage(any(), any()) }
+        }
+
+    @Test
+    fun `given a newly generated edited image, its preview cannot be prepared, expected error feedback without navigation`() =
+        runTest {
+            // Given
+            val failure = IllegalStateException("Preview storage unavailable")
+            coEvery { cache(result) } throws failure
+            val handler = createHandler()
+
+            // When
+            handler.viewGenerationResult(result)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(
+                GenerationModal.Error(failure.message.orEmpty().asUiText()),
+                state.screenModal
+            )
+            assertEquals(listOf(failure), errors)
+            verify(exactly = 0) { router.navigateToGalleryDetails(any()) }
+        }
+
+    @Test
     fun `given unsaved image to image result, preview selected, expected cached identity used for navigation`() =
         runTest {
             // Given
@@ -537,6 +578,254 @@ class ImageToImageActionHandlerTest {
 
             // Then
             assertEquals(Localization.string("error_image_sharing_unavailable"), state.error)
+            assertFalse(state.sharingImage)
+        }
+
+    @Test
+    fun `given an open input picker, user requests a second source, expected only the first picker opens`() =
+        runTest {
+            // Given
+            coEvery { picker.pickImage(ImageToImagePickSource.Gallery, true) } returns
+                    ImageToImagePickResult.Selected(input)
+            val handler = createHandler()
+
+            // When
+            handler.pickImage(ImageToImagePickSource.Gallery)
+            handler.pickImage(ImageToImagePickSource.Camera)
+            handler.pickRandomImage()
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(input, state.imageBase64)
+            assertFalse(state.pickingImage)
+            coVerify(exactly = 1) { picker.pickImage(any(), any()) }
+            coVerify(exactly = 0) { randomImage() }
+        }
+
+    @Test
+    fun `given image to image without camera support, Camera pressed, expected current input retained with an availability error`() =
+        runTest {
+            // Given
+            coEvery { picker.pickImage(ImageToImagePickSource.Camera, true) } returns
+                    ImageToImagePickResult.Unsupported
+            val handler = createHandler()
+
+            // When
+            handler.pickImage(ImageToImagePickSource.Camera)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(input, state.imageBase64)
+            assertFalse(state.pickingImage)
+            assertEquals(Localization.string("error_image_picking_unavailable"), state.error)
+        }
+
+    @Test
+    fun `given image to image picker cannot read the selection, picker returns failure, expected its error and previous results retained`() =
+        runTest {
+            // Given
+            val message = "Unable to read the selected image"
+            state = state.copy(results = listOf(result))
+            coEvery { picker.pickImage(ImageToImagePickSource.Gallery, true) } returns
+                    ImageToImagePickResult.Failed(message)
+            val handler = createHandler()
+
+            // When
+            handler.pickImage(ImageToImagePickSource.Gallery)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(input, state.imageBase64)
+            assertEquals(listOf(result), state.results)
+            assertEquals(message, state.error)
+            assertFalse(state.pickingImage)
+        }
+
+    @Test
+    fun `given first local image to image benchmark prompt, user selects Run benchmark, expected benchmark opens without generating`() =
+        runTest {
+            // Given
+            state = state.copy(mode = ServerSource.LOCAL_APPLE_CORE_ML, platform = Platform.IOS)
+            coEvery { benchmark(any()) } returns LocalGenerationGateResult.AskRunBenchmark
+            val handler = createHandler()
+            handler.generate()
+            advanceUntilIdle()
+
+            // When
+            handler.runBenchmarkFromPrompt()
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.None, state.screenModal)
+            verify(exactly = 1) { recordBenchmarkAnswer() }
+            verify(exactly = 1) { router.navigateToBenchmark() }
+            coVerify(exactly = 0) { generation(any()) }
+        }
+
+    @Test
+    fun `given a dismissed image to image benchmark prompt, a late skip arrives, expected no pending generation starts`() =
+        runTest {
+            // Given
+            state = state.copy(mode = ServerSource.LOCAL_APPLE_CORE_ML, platform = Platform.IOS)
+            coEvery { benchmark(any()) } returns LocalGenerationGateResult.AskRunBenchmark
+            val handler = createHandler()
+            handler.generate()
+            advanceUntilIdle()
+
+            // When
+            handler.dismissBenchmarkDialog()
+            handler.skipBenchmarkPrompt()
+            advanceUntilIdle()
+
+            // Then
+            assertFalse(state.generating)
+            assertEquals(GenerationModal.None, state.screenModal)
+            coVerify(exactly = 0) { generation(any()) }
+        }
+
+    @Test
+    fun `given benchmark-approved local image to image, another job starts during admission, expected active work dialog`() =
+        runTest {
+            // Given
+            state = state.copy(mode = ServerSource.LOCAL_APPLE_CORE_ML, platform = Platform.IOS)
+            every { backgroundObserver.hasActiveTasks() } returnsMany listOf(false, true)
+            coEvery { benchmark(any()) } returns LocalGenerationGateResult.Ready
+            val handler = createHandler()
+
+            // When
+            handler.generate()
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.Background.Running, state.screenModal)
+            assertFalse(state.generating)
+            coVerify(exactly = 0) { generation(any()) }
+            verify(exactly = 0) { acquireWakeLock(any()) }
+        }
+
+    @Test
+    fun `given an existing gallery image to image result, Report pressed, expected navigation with its saved identity`() =
+        runTest {
+            // Given
+            val saved = result.copy(id = 41)
+            state = state.copy(screenModal = GenerationModal.Image.Single(saved, true, true))
+            coEvery { cache(saved) } returns saved
+            val handler = createHandler()
+
+            // When
+            handler.reportGenerationResult(saved)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.None, state.screenModal)
+            verify(exactly = 1) { router.navigateToReportImage(saved.id) }
+            coVerify(exactly = 1) { cache(saved) }
+        }
+
+    @Test
+    fun `given a mix of unsaved and saved image to image results, Save pressed, expected only the new result persisted`() =
+        runTest {
+            // Given
+            val existing = result.copy(id = 11)
+            state = state.copy(
+                screenModal = GenerationModal.Image.Batch(
+                    listOf(result, existing),
+                    false
+                )
+            )
+            coEvery { persist(result) } returns 42
+            val handler = createHandler()
+
+            // When
+            handler.saveGenerationResults(listOf(result, existing))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(GenerationModal.None, state.screenModal)
+            assertEquals(Localization.string("success"), state.message)
+            coVerify(exactly = 1) { persist(result) }
+            coVerify(exactly = 0) { persist(existing) }
+        }
+
+    @Test
+    fun `given image to image output on an unsupported media saver, Save pressed, expected unavailable feedback`() =
+        runTest {
+            // Given
+            coEvery { imageSaver.save(input) } returns ImageSaveResult.Unsupported
+            val handler = createHandler()
+
+            // When
+            handler.saveImage(input)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(Localization.string("error_image_saving_unavailable"), state.error)
+            assertFalse(state.savingImage)
+        }
+
+    @Test
+    fun `given image to image media saver failure without a message, Save pressed, expected fallback error and idle state`() =
+        runTest {
+            // Given
+            coEvery { imageSaver.save(input) } throws IllegalStateException()
+            val handler = createHandler()
+
+            // When
+            handler.saveImage(input)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(Localization.string("error_unable_to_save_image"), state.error)
+            assertFalse(state.savingImage)
+        }
+
+    @Test
+    fun `given the media saver returns an export failure for an edited image, the user saves, expected its message and idle save state`() =
+        runTest {
+            // Given
+            val message = "Media storage is full"
+            coEvery { imageSaver.save(input) } returns ImageSaveResult.Failed(message)
+            val handler = createHandler()
+
+            // When
+            handler.saveImage(input)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(message, state.error)
+            assertFalse(state.savingImage)
+        }
+
+    @Test
+    fun `given image to image output ready to share, share sheet accepts image, expected feedback and idle state`() =
+        runTest {
+            // Given
+            coEvery { imageSharer.share(input) } returns ImageShareResult.Sent
+            val handler = createHandler()
+
+            // When
+            handler.shareImage(input)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(Localization.string("message_share_sheet_opened"), state.message)
+            assertFalse(state.sharingImage)
+        }
+
+    @Test
+    fun `given image to image output share fails, share service throws, expected platform error and idle state`() =
+        runTest {
+            // Given
+            val failure = IllegalStateException("Share target unavailable")
+            coEvery { imageSharer.share(input) } throws failure
+            val handler = createHandler()
+
+            // When
+            handler.shareImage(input)
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(failure.message, state.error)
             assertFalse(state.sharingImage)
         }
 

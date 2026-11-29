@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.ServerSource
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -73,7 +74,7 @@ class SettingsDestinationFlowTest {
 
     @Test
     @Config(sdk = [33])
-    fun `given configured developer installation, logs and storage usage opened and dismissed, expected parent menus restored`() {
+    fun `given a configured developer installation, Settings destinations are visited in sequence, expected parent menus and provider selection retained`() {
         // Given
         val application = RuntimeEnvironment.getApplication() as AiStableDiffusionClientApp
         application.appServices.preferenceManager.developerMode = true
@@ -90,9 +91,25 @@ class SettingsDestinationFlowTest {
             openSettingsItem("settings_item_storage_usage")
             waitForLabel("settings_usage_total").assertIsDisplayed()
             navigateBack()
+            awaitSettings()
+            openSettingsItem("settings_item_config")
+            waitForLabel("title_server_setup").assertIsDisplayed()
+            navigateBack()
+            awaitSettings()
+            openSettingsItem("upscaler_configuration")
+            waitForLabel("upscaler_configuration").assertIsDisplayed()
+            navigateBack()
+            awaitSettings()
+            openSettingsItem("settings_item_donate")
+            selectDonateSupporters()
+            navigateBack()
 
             // Then
-            compose.onNode(settingsTab and isSelected()).assertIsDisplayed()
+            awaitSettings()
+            assertEquals(
+                ServerSource.LOCAL_MICROSOFT_ONNX,
+                application.appServices.preferenceManager.source,
+            )
         }
     }
 
@@ -108,6 +125,33 @@ class SettingsDestinationFlowTest {
     private fun openSettings() {
         compose.waitUntilAtLeastOneExists(settingsTab, timeoutMillis = 5_000)
         compose.onNode(settingsTab).performClick()
+    }
+
+    /**
+     * Verifies the retained Settings tab becomes visible after returning from a standalone route.
+     *
+     * @author Dmitriy Moroz
+     */
+    private fun awaitSettings() {
+        val selected = settingsTab and isSelected()
+        compose.waitUntilAtLeastOneExists(selected, timeoutMillis = 5_000)
+        compose.onNode(selected).assertIsDisplayed()
+    }
+
+    /**
+     * Selects the supporters tab independently of whether the remote list has loaded.
+     *
+     * @author Dmitriy Moroz
+     */
+    private fun selectDonateSupporters() {
+        val options = hasText(Localization.string("donate_options_title")) and isSelected()
+        val supporters = hasText(Localization.string("donate_supporters_tab")) and hasClickAction()
+        compose.waitUntilAtLeastOneExists(options, timeoutMillis = 5_000)
+        compose.onNode(options).assertIsDisplayed()
+        compose.onNode(supporters).performClick()
+        val selected = supporters and isSelected()
+        compose.waitUntilAtLeastOneExists(selected, timeoutMillis = 5_000)
+        compose.onNode(selected).assertIsDisplayed()
     }
 
     /**

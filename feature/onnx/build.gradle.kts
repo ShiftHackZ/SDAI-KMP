@@ -17,6 +17,19 @@ kotlin {
         }
         androidUnitTest.dependencies {
             implementation(libs.test.junit)
+            implementation(libs.test.mockk)
+            implementation(libs.test.coroutines)
+            implementation(libs.test.roboelectric)
+        }
+    }
+}
+
+configurations.configureEach {
+    if (name.endsWith("UnitTestRuntimeClasspath")) {
+        resolutionStrategy.dependencySubstitution {
+            // Keep the ONNX version while loading native tensors on the host JVM.
+            substitute(module("com.microsoft.onnxruntime:onnxruntime-android"))
+                .using(module("com.microsoft.onnxruntime:onnxruntime:${libs.versions.onnx.get()}"))
         }
     }
 }

@@ -8,6 +8,12 @@ import com.shifthackz.aisdv1.domain.entity.FalAiModel
 import com.shifthackz.aisdv1.domain.entity.OpenAiModel
 import com.shifthackz.aisdv1.domain.entity.OpenAiSize
 import com.shifthackz.aisdv1.domain.entity.ServerSource
+import com.shifthackz.aisdv1.domain.entity.ADetailerConfig
+import com.shifthackz.aisdv1.domain.entity.OpenAiQuality
+import com.shifthackz.aisdv1.domain.entity.Scheduler
+import com.shifthackz.aisdv1.domain.entity.StabilityAiClipGuidance
+import com.shifthackz.aisdv1.domain.entity.StabilityAiStylePreset
+import com.shifthackz.aisdv1.domain.entity.UpscalerConfiguration
 import com.shifthackz.aisdv1.presentation.generation.widget.input.GenerationAspectRatio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -266,6 +272,194 @@ class ImageToImageIntentProcessorTest {
         assertEquals(50, state.samplingSteps)
         assertEquals(35f, state.cfgScale, 0f)
         assertTrue(state.falAiSyncMode)
+    }
+
+    @Test
+    fun `given a requested batch above the provider limit, the batch size is edited then lowered below one, expected both ends clamped`() {
+        // Given
+        state = state.copy(batchCount = 3, message = "Previous result")
+
+        // When
+        processor.process(ImageToImageIntent.UpdateBatchCount(50))
+        val upper = state.batchCount
+        processor.process(ImageToImageIntent.UpdateBatchCount(0))
+
+        // Then
+        assertEquals(20, upper)
+        assertEquals(1, state.batchCount)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given the advanced form has a previous success message, seed and variation controls are edited, expected seed strings and bounded variation retained`() {
+        // Given
+        state = state.copy(message = "Previous result")
+
+        // When
+        processor.process(ImageToImageIntent.UpdateSeed("4294967295"))
+        processor.process(ImageToImageIntent.UpdateSubSeed("17"))
+        processor.process(ImageToImageIntent.UpdateSubSeedStrength(1.5f))
+
+        // Then
+        assertEquals("4294967295", state.seed)
+        assertEquals("17", state.subSeed)
+        assertEquals(1f, state.subSeedStrength)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given a Stable Diffusion form is open, sampling controls and Restore Faces are changed, expected updated settings stored in the draft`() {
+        // Given
+        state = state.copy(mode = ServerSource.AUTOMATIC1111, message = "Previous result")
+
+        // When
+        processor.process(ImageToImageIntent.UpdateCfgScale(50f))
+        processor.process(ImageToImageIntent.UpdateSampler("Euler a"))
+        processor.process(ImageToImageIntent.UpdateScheduler(Scheduler.KARRAS))
+        processor.process(ImageToImageIntent.UpdateRestoreFaces(true))
+
+        // Then
+        assertEquals(35f, state.cfgScale)
+        assertEquals("Euler a", state.selectedSampler)
+        assertEquals(Scheduler.KARRAS, state.selectedScheduler)
+        assertTrue(state.restoreFaces)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given an advanced form was previously collapsed, advanced options are expanded and the negative prompt edited, expected draft retained without stale output feedback`() {
+        // Given
+        state =
+            state.copy(prompt = "lake", advancedOptionsVisible = false, message = "Previous result")
+
+        // When
+        processor.process(ImageToImageIntent.UpdateAdvancedOptionsVisibility(true))
+        processor.process(ImageToImageIntent.UpdateNegativePrompt("grain"))
+
+        // Then
+        assertTrue(state.advancedOptionsVisible)
+        assertEquals("lake", state.prompt)
+        assertEquals("grain", state.negativePrompt)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given Stability AI form settings, style and CLIP guidance are edited, expected preset keys retained`() {
+        // Given
+        state = state.copy(mode = ServerSource.STABILITY_AI, message = "Previous result")
+
+        // When
+        processor.process(ImageToImageIntent.UpdateStabilityAiStyle(StabilityAiStylePreset.CINEMATIC))
+        processor.process(ImageToImageIntent.UpdateStabilityAiClipGuidance(StabilityAiClipGuidance.FAST_BLUE))
+
+        // Then
+        assertEquals(StabilityAiStylePreset.CINEMATIC, state.selectedStylePreset)
+        assertEquals(StabilityAiClipGuidance.FAST_BLUE, state.selectedClipGuidancePreset)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given an ArliAI draft shows a stale model error, another model is selected, expected error cleared and new checkpoint retained`() {
+        // Given
+        state = state.copy(
+            mode = ServerSource.ARLI_AI,
+            error = "Old provider error",
+            message = "Previous result"
+        )
+
+        // When
+        processor.process(ImageToImageIntent.UpdateArliAiModel("checkpoint-v2"))
+
+        // Then
+        assertEquals("checkpoint-v2", state.arliAiModel)
+        assertNull(state.error)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given an existing upscaler and ADetailer are selected, the user disables both, expected draft cleared without changing prompts`() {
+        // Given
+        state = state.copy(
+            prompt = "lake",
+            upscaler = UpscalerConfiguration("upscaler_mnn_anime_6b"),
+            aDetailer = ADetailerConfig(enabled = true)
+        )
+
+        // When
+        processor.process(ImageToImageIntent.UpdateUpscaler(null))
+        processor.process(ImageToImageIntent.UpdateADetailerConfig(ADetailerConfig.DISABLED))
+
+        // Then
+        assertNull(state.upscaler)
+        assertEquals(ADetailerConfig.DISABLED, state.aDetailer)
+        assertEquals("lake", state.prompt)
+    }
+
+    @Test
+    fun `given an OpenAI output draft, quality and supported size are selected, expected both values retained`() {
+        // Given
+        state = state.copy(mode = ServerSource.OPEN_AI, message = "Previous result")
+
+        // When
+        processor.process(ImageToImageIntent.UpdateOpenAiSize(OpenAiSize.W1024_H1536))
+        processor.process(ImageToImageIntent.UpdateOpenAiQuality(OpenAiQuality.HIGH))
+
+        // Then
+        assertEquals(OpenAiSize.W1024_H1536, state.openAiSize)
+        assertEquals(OpenAiQuality.HIGH, state.openAiQuality)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given the source photo is already selected, denoising is adjusted beyond the range and then below zero, expected strength bounded with the input preserved`() {
+        // Given
+        state = state.copy(imageBase64 = "c291cmNl", message = "Previous result")
+
+        // When
+        processor.process(ImageToImageIntent.UpdateDenoisingStrength(2f))
+        val upper = state.denoisingStrength
+        processor.process(ImageToImageIntent.UpdateDenoisingStrength(-1f))
+
+        // Then
+        assertEquals(1f, upper)
+        assertEquals(0f, state.denoisingStrength)
+        assertEquals("c291cmNl", state.imageBase64)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given the image draft has a prompt validation error, positive prompt is replaced and the safety option changed, expected prompt error cleared and safety option retained`() {
+        // Given
+        state = state.copy(error = "Old provider error", promptValidationError = "bad prompt")
+
+        // When
+        processor.process(ImageToImageIntent.UpdatePrompt("change the sky"))
+        processor.process(ImageToImageIntent.UpdateNsfw(true))
+
+        // Then
+        assertEquals("change the sky", state.prompt)
+        assertTrue(state.nsfw)
+        assertNull(state.error)
+        assertNull(state.promptValidationError)
+    }
+
+    @Test
+    fun `given Fal AI supports both acceleration and synchronous output, both options are chosen, expected requested options retained`() {
+        // Given
+        state = state.copy(
+            mode = ServerSource.FAL_AI,
+            falAiModel = FalAiModel.FLUX_DEV_IMAGE_TO_IMAGE,
+            message = "Previous result"
+        )
+
+        // When
+        processor.process(ImageToImageIntent.UpdateFalAiAcceleration(FalAiAcceleration.HIGH))
+        processor.process(ImageToImageIntent.UpdateFalAiSyncMode(true))
+
+        // Then
+        assertEquals(FalAiAcceleration.HIGH, state.falAiAcceleration)
+        assertTrue(state.falAiSyncMode)
+        assertNull(state.message)
     }
 
     private fun unexpectedAction(): Nothing =

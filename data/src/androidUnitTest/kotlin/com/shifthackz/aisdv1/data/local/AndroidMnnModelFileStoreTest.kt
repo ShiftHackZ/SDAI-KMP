@@ -328,6 +328,138 @@ class AndroidMnnModelFileStoreTest {
     }
 
     @Test
+    fun `given completed MNN models and abandoned activation artifacts, the store reopens, expected only abandoned work cleaned`() =
+        runTest {
+            // Given
+            store.activate("mnn_current", archive().path)
+            val current = File(store.path("mnn_current", ""))
+            val staging = File(owned, ".mnn-staging-interrupted").apply { mkdir() }
+            val download =
+                File(owned, ".mnn-download-interrupted.zip").apply { writeText("partial") }
+            val retired = File(owned, ".mnn-retired-finished").apply { mkdir() }
+            val imported = File(owned, ".mnn-custom-interrupted.zip").apply { writeText("partial") }
+            val unrelated = File(owned, "other-provider").apply { mkdir() }
+
+            // When
+            val reopened = AndroidMnnModelFileStore(descriptor, validator, configuration)
+
+            // Then
+            assertTrue(reopened.isDownloaded("mnn_current"))
+            assertTrue(current.isDirectory)
+            assertTrue(unrelated.isDirectory)
+            assertFalse(listOf(staging, download, retired, imported).any(File::exists))
+        }
+
+    @Test
+    fun `given a deferred catalog deletion persisted across restart, the store reopens, expected marked model directory removed`() =
+        runTest {
+            // Given
+            store.activate("mnn_retired", archive().path)
+            val previous = File(store.path("mnn_retired", ""))
+            File(previous, ".delete-requested").writeText("")
+
+            // When
+            val reopened = AndroidMnnModelFileStore(descriptor, validator, configuration)
+
+            // Then
+            assertFalse(previous.exists())
+            assertFalse(reopened.isDownloaded("mnn_retired"))
+        }
+
+    @Test
+    fun `given custom snapshots include selected and abandoned installations, the store reopens, expected selected app copy and source preserved`() =
+        runTest {
+            // Given
+            val original = temporary.newFolder("Downloads")
+            (names + "manifest.json").forEach { File(original, it).writeText("original") }
+            val selected = store.importCustom(original.path)
+            every { configuration.localMnnCustomActivationId } returns selected
+            val selectedRoot = File(store.path(LocalAiModel.CustomMnn.id, selected))
+            val abandonedRoot = File(selectedRoot.parentFile, "b".repeat(64)).apply {
+                mkdir()
+                File(this, ".complete").writeText(name)
+            }
+
+            // When
+            val reopened = AndroidMnnModelFileStore(descriptor, validator, configuration)
+
+            // Then
+            assertTrue(reopened.isDownloaded(LocalAiModel.CustomMnn.id))
+            assertEquals(selectedRoot.path, reopened.path(LocalAiModel.CustomMnn.id, ""))
+            assertFalse(abandonedRoot.exists())
+            assertEquals("original", File(original, "unet.mnn").readText())
+        }
+
+    @Test
+    fun `given an MNN generation holds a model lease, another generation acquires the same root, expected busy until the first owner closes`() =
+        runTest {
+            // Given
+            store.activate("mnn_active", archive().path)
+            val first = store.acquire("mnn_active", "")
+
+            // When
+            val contention = try {
+                runCatching { store.acquire("mnn_active", "").close() }
+            } finally {
+                first.close()
+            }
+
+            // Then
+            assertEquals("MNN bundle is busy", contention.exceptionOrNull()?.message)
+            store.acquire("mnn_active", "").use {
+                assertTrue(store.isDownloaded("mnn_active"))
+            }
+        }
+
+    @Test
+    fun `given an MNN generation holds a retiring catalog model, reinstall is attempted, expected active files and download archive preserved`() =
+        runTest {
+            // Given
+            val payload = archive()
+            store.activate("mnn_locked", payload.path)
+            val root = File(store.path("mnn_locked", ""))
+            val lease = store.acquire("mnn_locked", "")
+            store.delete("mnn_locked")
+
+            // When
+            val rejected = try {
+                runCatching { store.activate("mnn_locked", payload.path) }.also {
+                    assertTrue(File(root, ".complete").isFile)
+                    assertTrue(File(root, ".delete-requested").isFile)
+                }
+            } finally {
+                lease.close()
+            }
+
+            // Then
+            assertEquals("MNN model is in use", rejected.exceptionOrNull()?.message)
+            assertFalse(store.isDownloaded("mnn_locked"))
+            assertTrue(payload.isFile)
+            assertFalse(owned.list().orEmpty().any { it.startsWith(".mnn-staging-") })
+        }
+
+    @Test
+    fun `given an incomplete MNN revision remains from interrupted activation, a validated archive is installed, expected complete replacement contents`() =
+        runTest {
+            // Given
+            val root = File(store.path("mnn_pending", "")).apply { mkdir() }
+            File(root, "unet.mnn").writeText("incomplete")
+            val validated = archive()
+
+            // When
+            store.activate("mnn_pending", validated.path)
+
+            // Then
+            assertTrue(store.isDownloaded("mnn_pending"))
+            assertEquals(identity, File(root, ".complete").readText())
+            assertEquals(
+                (names + "manifest.json" + ".complete").toSet(),
+                root.list().orEmpty().toSet()
+            )
+            assertFalse(owned.list().orEmpty().any { it.startsWith(".mnn-retired-") })
+        }
+
+    @Test
     fun `given MNN root lookup, identifier contains parent traversal, expected rejection`() {
         // Given
         val invalid = "mnn_../external"

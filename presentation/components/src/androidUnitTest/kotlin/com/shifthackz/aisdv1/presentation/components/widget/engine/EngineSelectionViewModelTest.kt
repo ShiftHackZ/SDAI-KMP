@@ -5,15 +5,22 @@ package com.shifthackz.aisdv1.presentation.components.widget.engine
 import androidx.lifecycle.ViewModelStore
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.domain.entity.Configuration
+import com.shifthackz.aisdv1.domain.entity.EasyDiffusionConnection
+import com.shifthackz.aisdv1.domain.entity.EasyDiffusionModel
 import com.shifthackz.aisdv1.domain.entity.HuggingFaceModel
 import com.shifthackz.aisdv1.domain.entity.LocalAiModel
 import com.shifthackz.aisdv1.domain.entity.ServerSource
 import com.shifthackz.aisdv1.domain.entity.Settings
+import com.shifthackz.aisdv1.domain.gateway.ProviderSelectionGuard
 import com.shifthackz.aisdv1.domain.preference.PreferenceManager
 import com.shifthackz.aisdv1.domain.usecase.downloadable.ObserveLocalBonsaiModelsUseCase
 import com.shifthackz.aisdv1.domain.usecase.downloadable.ObserveLocalCoreMlModelsUseCase
 import com.shifthackz.aisdv1.domain.usecase.downloadable.ObserveLocalOnnxModelsUseCase
 import com.shifthackz.aisdv1.domain.usecase.downloadable.ObserveLocalSdxlModelsUseCase
+import com.shifthackz.aisdv1.domain.usecase.easydiffusion.CaptureEasyDiffusionConnectionUseCase
+import com.shifthackz.aisdv1.domain.usecase.easydiffusion.FetchEasyDiffusionModelsUseCase
+import com.shifthackz.aisdv1.domain.usecase.easydiffusion.GetEasyDiffusionModelsUseCase
+import com.shifthackz.aisdv1.domain.usecase.easydiffusion.SelectEasyDiffusionModelUseCase
 import com.shifthackz.aisdv1.domain.usecase.huggingface.FetchHuggingFaceModelsUseCase
 import com.shifthackz.aisdv1.domain.usecase.sdmodel.GetStableDiffusionModelsUseCase
 import com.shifthackz.aisdv1.domain.usecase.sdmodel.SelectStableDiffusionModelUseCase
@@ -26,15 +33,21 @@ import com.shifthackz.aisdv1.presentation.components.mocks.mockStabilityAiEngine
 import com.shifthackz.aisdv1.presentation.components.mocks.mockStableDiffusionModels
 import com.shifthackz.aisdv1.presentation.components.mocks.mockSwarmUiModels
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert
@@ -74,6 +87,10 @@ class EngineSelectionViewModelTest {
         mockk<FetchAndGetStabilityAiEnginesUseCase>()
     private val stubFetchHuggingFaceModelsUseCase = mockk<FetchHuggingFaceModelsUseCase>()
     private val stubFetchAndGetSwarmUiModelsUseCase = mockk<FetchAndGetSwarmUiModelsUseCase>()
+    private val fetchEasyDiffusionModels = mockk<FetchEasyDiffusionModelsUseCase>()
+    private val getEasyDiffusionModels = mockk<GetEasyDiffusionModelsUseCase>()
+    private val captureEasyDiffusionConnection = mockk<CaptureEasyDiffusionConnectionUseCase>()
+    private val selectEasyDiffusionModel = mockk<SelectEasyDiffusionModelUseCase>()
 
     @Before
     fun initialize() {
@@ -375,6 +392,299 @@ class EngineSelectionViewModelTest {
             verify(exactly = 0) { stubPreferenceManager.localOnnxModelId = any() }
         }
 
+    @Test
+    fun `given a selected Easy Diffusion instance, model picker opens, expected catalog and selected model scoped to its connection`() =
+        runTest(testDispatcher) {
+            // Given
+            val connection = mockEasyDiffusionConnection()
+            val catalog =
+                listOf(EasyDiffusionModel("main", "Main"), EasyDiffusionModel("detail", "Detail"))
+            coEvery { getEasyDiffusionModels(connection.url) } returns catalog
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            val state = model.state.value
+            Assert.assertEquals(catalog, state.easyDiffusionModels)
+            Assert.assertEquals("main", state.selectedEasyDiffusionModel)
+            Assert.assertEquals(connection.url, state.easyDiffusionUrl)
+            Assert.assertEquals(connection.selectionRevision, state.easyDiffusionSelectionRevision)
+            Assert.assertFalse(state.loading)
+            Assert.assertFalse(state.hasEasyDiffusionModelLoadFailed)
+            coVerifyOrder {
+                fetchEasyDiffusionModels(connection.url)
+                getEasyDiffusionModels(connection.url)
+            }
+        }
+
+    @Test
+    fun `given Easy Diffusion discovery fails on first load, explicit Retry succeeds, expected error state replaced by current choices`() =
+        runTest(testDispatcher) {
+            // Given
+            val connection = mockEasyDiffusionConnection()
+            val failure = IOException("Catalog offline")
+            coEvery { fetchEasyDiffusionModels(connection.url) } throws failure
+            val model = createViewModel()
+            advanceUntilIdle()
+            val failed = model.state.value
+            val choices = listOf(EasyDiffusionModel("main", "Main"))
+            coEvery { fetchEasyDiffusionModels(connection.url) } returns Unit
+            coEvery { getEasyDiffusionModels(connection.url) } returns choices
+
+            // When
+            model.processIntent(EngineSelectionIntent(shouldRefresh = true))
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertTrue(failed.hasEasyDiffusionModelLoadFailed)
+            Assert.assertFalse(failed.loading)
+            Assert.assertEquals(listOf(failure), errors)
+            Assert.assertEquals(choices, model.state.value.easyDiffusionModels)
+            Assert.assertFalse(model.state.value.hasEasyDiffusionModelLoadFailed)
+            Assert.assertFalse(model.state.value.loading)
+            coVerify(exactly = 2) { fetchEasyDiffusionModels(connection.url) }
+            coVerify(exactly = 1) { getEasyDiffusionModels(connection.url) }
+        }
+
+    @Test
+    fun `given Easy Diffusion is replaced during refresh, the old catalog arrives late, expected its choices never published`() =
+        runTest(testDispatcher) {
+            // Given
+            val connection = mockEasyDiffusionConnection()
+            val initial = listOf(EasyDiffusionModel("main", "Main"))
+            coEvery { getEasyDiffusionModels(connection.url) } returns initial
+            val model = createViewModel()
+            advanceUntilIdle()
+            val pending = CompletableDeferred<List<EasyDiffusionModel>>()
+            coEvery { getEasyDiffusionModels(connection.url) } coAnswers { pending.await() }
+            model.processIntent(EngineSelectionIntent(shouldRefresh = true))
+            runCurrent()
+
+            // When
+            every { stubPreferenceManager.easyDiffusionUrl } returns "https://replacement.example.test"
+            every { stubPreferenceManager.providerSelectionRevision } returns 9L
+            pending.complete(listOf(EasyDiffusionModel("stale", "Stale")))
+            runCurrent()
+
+            // Then
+            Assert.assertEquals(initial, model.state.value.easyDiffusionModels)
+            Assert.assertEquals(
+                connection.selectionRevision,
+                model.state.value.easyDiffusionSelectionRevision
+            )
+            Assert.assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `given an Easy Diffusion model choice is available, the user selects it, expected the exact revision used and persisted selection shown`() =
+        runTest(testDispatcher) {
+            // Given
+            val connection = mockEasyDiffusionConnection()
+            val choices =
+                listOf(EasyDiffusionModel("main", "Main"), EasyDiffusionModel("detail", "Detail"))
+            coEvery { getEasyDiffusionModels(connection.url) } returns choices
+            coEvery {
+                selectEasyDiffusionModel(
+                    "detail",
+                    connection.url,
+                    connection.selectionRevision
+                )
+            } coAnswers {
+                every { stubPreferenceManager.easyDiffusionModel } returns "detail"
+                true
+            }
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            model.processIntent(EngineSelectionIntent("detail"))
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) {
+                selectEasyDiffusionModel(
+                    "detail",
+                    connection.url,
+                    connection.selectionRevision
+                )
+            }
+            Assert.assertEquals("detail", model.state.value.selectedEasyDiffusionModel)
+        }
+
+    @Test
+    fun `given an Easy Diffusion selection is stale, unknown and rejected catalog entries are clicked, expected the previous selection retained`() =
+        runTest(testDispatcher) {
+            // Given
+            val connection = mockEasyDiffusionConnection()
+            val choices =
+                listOf(EasyDiffusionModel("main", "Main"), EasyDiffusionModel("detail", "Detail"))
+            coEvery { getEasyDiffusionModels(connection.url) } returns choices
+            coEvery {
+                selectEasyDiffusionModel(
+                    "detail",
+                    connection.url,
+                    connection.selectionRevision
+                )
+            } returns false
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            model.processIntent(EngineSelectionIntent("missing"))
+            model.processIntent(EngineSelectionIntent("detail"))
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 0) { selectEasyDiffusionModel("missing", any(), any()) }
+            coVerify(exactly = 1) {
+                selectEasyDiffusionModel(
+                    "detail",
+                    connection.url,
+                    connection.selectionRevision
+                )
+            }
+            Assert.assertEquals("main", model.state.value.selectedEasyDiffusionModel)
+        }
+
+    @Test
+    fun `given an A1111 checkpoint switch fails, the user selects a model, expected failure reported and picker unlocked`() =
+        runTest(testDispatcher) {
+            // Given
+            val failure = IOException("Checkpoint unavailable")
+            mockInitialData(DataTestCase.Mock)
+            val model = createViewModel()
+            advanceUntilIdle()
+            val selected = model.state.value.sdModels.first()
+            coEvery { stubSelectStableDiffusionModelUseCase(selected) } throws failure
+
+            // When
+            model.processIntent(EngineSelectionIntent(selected))
+            val isSwitching = model.state.value.loading
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertTrue(isSwitching)
+            Assert.assertFalse(model.state.value.loading)
+            Assert.assertEquals(listOf(failure), errors)
+        }
+
+    @Test
+    fun `given A1111 uses an unset endpoint, opening the picker completes, expected empty choices without remote discovery`() =
+        runTest(testDispatcher) {
+            // Given
+            mockInitialData(DataTestCase.Empty)
+            coEvery { stubGetConfigurationUseCase() } returns Configuration(
+                source = ServerSource.AUTOMATIC1111,
+                serverUrl = "",
+            )
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertFalse(model.state.value.loading)
+            Assert.assertTrue(model.state.value.sdModels.isEmpty())
+            coVerify(exactly = 0) { stubGetStableDiffusionModelsUseCase() }
+        }
+
+    @Test
+    fun `given SwarmUI is configured on mobile loopback, the picker opens, expected no model catalog request`() =
+        runTest(testDispatcher) {
+            // Given
+            mockInitialData(DataTestCase.Mock, ServerSource.SWARM_UI)
+            coEvery { stubGetConfigurationUseCase() } returns Configuration(
+                source = ServerSource.SWARM_UI,
+                swarmUiUrl = "  HTTPS://[::1]:7801  ",
+            )
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertFalse(model.state.value.loading)
+            Assert.assertEquals(ServerSource.SWARM_UI, model.state.value.mode)
+            Assert.assertTrue(model.state.value.swarmModels.isEmpty())
+            coVerify(exactly = 0) { stubFetchAndGetSwarmUiModelsUseCase() }
+        }
+
+    @Test
+    fun `given a saved Hugging Face alias is no longer supported and discovery times out, the picker loads, expected supported default choices`() =
+        runTest(testDispatcher) {
+            // Given
+            mockInitialData(DataTestCase.Mock, ServerSource.HUGGING_FACE)
+            coEvery { stubGetConfigurationUseCase() } returns Configuration(
+                source = ServerSource.HUGGING_FACE,
+                huggingFaceModel = "removed-model",
+            )
+            coEvery { stubFetchHuggingFaceModelsUseCase() } coAnswers { awaitCancellation() }
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            val state = model.state.value
+            Assert.assertFalse(state.loading)
+            Assert.assertEquals(HuggingFaceModel.default.alias, state.selectedHfModel)
+            Assert.assertEquals(
+                HuggingFaceModel.supportedHfInferenceTextToImageModels.map { it.alias },
+                state.hfModels,
+            )
+            Assert.assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `given a Stability AI key is blank, the model picker opens, expected discovery skipped until configured`() =
+        runTest(testDispatcher) {
+            // Given
+            mockInitialData(DataTestCase.Mock, ServerSource.STABILITY_AI)
+            coEvery { stubGetConfigurationUseCase() } returns Configuration(
+                source = ServerSource.STABILITY_AI,
+                stabilityAiApiKey = " ",
+            )
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertFalse(model.state.value.loading)
+            Assert.assertTrue(model.state.value.stEngines.isEmpty())
+            coVerify(exactly = 0) { stubFetchAndGetStabilityAiEnginesUseCase() }
+        }
+
+    /**
+     * Publishes the same captured connection through configuration, preferences and catalog discovery.
+     *
+     * @author Dmitriy Moroz
+     */
+    private fun mockEasyDiffusionConnection(): EasyDiffusionConnection {
+        val connection = EasyDiffusionConnection("https://easy.example.test", "main", 7L)
+        stubSettings.value = Settings(source = ServerSource.EASY_DIFFUSION)
+        coEvery { stubGetConfigurationUseCase() } returns Configuration(
+            source = ServerSource.EASY_DIFFUSION,
+            easyDiffusionUrl = connection.url,
+            easyDiffusionModel = connection.model,
+            providerSelectionRevision = connection.selectionRevision,
+        )
+        every { stubPreferenceManager.source } returns ServerSource.EASY_DIFFUSION
+        every { stubPreferenceManager.easyDiffusionUrl } returns connection.url
+        every { stubPreferenceManager.easyDiffusionModel } returns connection.model
+        every { stubPreferenceManager.providerSelectionRevision } returns connection.selectionRevision
+        coEvery {
+            captureEasyDiffusionConnection(
+                connection.selectionRevision,
+                connection.url
+            )
+        } returns connection
+        coEvery { fetchEasyDiffusionModels(connection.url) } returns Unit
+        return connection
+    }
+
     /**
      * Configures the provider snapshot plus available and saved choices when the model picker opens.
      *
@@ -482,11 +792,11 @@ class EngineSelectionViewModelTest {
      * @author Dmitriy Moroz
      */
     private fun createViewModel() = EngineSelectionViewModel(
-        fetchEasyDiffusionModelsUseCase = mockk(),
-        getEasyDiffusionModelsUseCase = mockk(),
-        captureEasyDiffusionConnectionUseCase = mockk(),
-        selectEasyDiffusionModelUseCase = mockk(),
-        providerSelectionGuard = mockk(),
+        fetchEasyDiffusionModelsUseCase = fetchEasyDiffusionModels,
+        getEasyDiffusionModelsUseCase = getEasyDiffusionModels,
+        captureEasyDiffusionConnectionUseCase = captureEasyDiffusionConnection,
+        selectEasyDiffusionModelUseCase = selectEasyDiffusionModel,
+        providerSelectionGuard = ProviderSelectionGuard(),
         diagnostics = mockk(relaxed = true),
         dispatchersProvider = dispatchersProvider,
         preferenceManager = stubPreferenceManager,

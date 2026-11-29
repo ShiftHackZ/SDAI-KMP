@@ -43,5 +43,10 @@ kotlin {
             implementation(libs.koin.core)
             implementation(libs.kotlinx.coroutines.core)
         }
+        androidUnitTest.dependencies {
+            implementation(libs.test.junit)
+            implementation(libs.test.coroutines)
+            implementation(libs.test.roboelectric)
+        }
     }
 }

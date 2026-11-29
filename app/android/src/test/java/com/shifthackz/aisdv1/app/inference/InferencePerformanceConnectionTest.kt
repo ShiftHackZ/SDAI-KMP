@@ -7,12 +7,16 @@ import android.content.ServiceConnection
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import com.shifthackz.aisdv1.domain.entity.LocalDiffusionStatus
 import com.shifthackz.aisdv1.domain.entity.NativeGenerationEngine
+import com.shifthackz.aisdv1.domain.entity.NativeGenerationFailure
+import com.shifthackz.aisdv1.domain.entity.NativeGenerationStage
 import com.shifthackz.aisdv1.domain.entity.ProcessPerformanceReading
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -297,6 +301,126 @@ class InferencePerformanceConnectionTest {
             assertFalse(session.commands.any { it.what == InferenceProtocol.READ_PERFORMANCE })
         }
 
+    @Test
+    fun `given one inference job is connected, the worker reports stages and sampling, expected callbacks and completion in order`() =
+        runTest {
+            // Given
+            val session = connect()
+
+            // When
+            session.send(InferenceProtocol.STAGE) {
+                data.putString(InferenceProtocol.STAGE_KEY, NativeGenerationStage.TOKENIZING.name)
+            }
+            session.send(InferenceProtocol.STAGE) {
+                data.putString(InferenceProtocol.STAGE_KEY, NativeGenerationStage.DENOISING.name)
+            }
+            session.reportProgress(current = 3, total = 10)
+            session.reportProgress(current = 10, total = 10)
+            session.send(InferenceProtocol.SUCCESS)
+            pump()
+
+            // Then
+            assertEquals(
+                listOf(NativeGenerationStage.TOKENIZING, NativeGenerationStage.DENOISING),
+                session.stages
+            )
+            assertEquals(
+                listOf(LocalDiffusionStatus(3, 10), LocalDiffusionStatus(10, 10)),
+                session.progressUpdates
+            )
+            assertTrue(session.generation.await().isSuccess)
+        }
+
+    @Test
+    fun `given inference starts and the child reports a generation failure, the request terminates, expected engine failure category`() =
+        runTest {
+            // Given
+            val session = connect()
+
+            // When
+            session.send(InferenceProtocol.FAILURE)
+            pump()
+
+            // Then
+            val failure = session.generation.await().exceptionOrNull() as NativeGenerationFailure
+            assertEquals(NativeGenerationFailure.Category.ENGINE, failure.category)
+            assertNull(session.connection.readPerformance())
+        }
+
+    @Test
+    fun `given inference is active, cancellation is acknowledged by the child, expected cancellation terminal and no later sampling callbacks`() =
+        runTest {
+            // Given
+            val session = connect()
+            session.reportProgress(current = 1, total = 10)
+
+            // When
+            val cancellation = backgroundScope.async { session.connection.cancel() }
+            pump()
+            session.reportProgress(current = 2, total = 10)
+            session.send(InferenceProtocol.FAILURE)
+            pump()
+            cancellation.await()
+
+            // Then
+            assertEquals(listOf(LocalDiffusionStatus(1, 10)), session.progressUpdates)
+            assertEquals(1, session.commands.count { it.what == InferenceProtocol.CANCEL })
+            assertTrue(session.generation.await().exceptionOrNull() is CancellationException)
+        }
+
+    @Test
+    fun `given inference has completed, queued progress and stage notifications arrive, expected terminal callbacks remain unchanged`() =
+        runTest {
+            // Given
+            val session = connect()
+            session.send(InferenceProtocol.SUCCESS)
+            pump()
+
+            // When
+            session.reportProgress(current = 10, total = 10)
+            session.send(InferenceProtocol.STAGE) {
+                data.putString(
+                    InferenceProtocol.STAGE_KEY,
+                    NativeGenerationStage.WRITING_RESULT.name
+                )
+            }
+            pump()
+
+            // Then
+            assertTrue(session.generation.await().isSuccess)
+            assertTrue(session.progressUpdates.isEmpty())
+            assertTrue(session.stages.isEmpty())
+        }
+
+    @Test
+    fun `given Android cannot bind the inference process, the host runs a job, expected connection failure without submission`() =
+        runTest {
+            // Given
+            val session = Session(canBind = false).also(sessions::add)
+
+            // When
+            val run = runCatching {
+                session.connection.run(
+                    session.job,
+                    NativeGenerationEngine.MNN,
+                    {},
+                    {},
+                    { _, _ -> error("An unbound child cannot provide process identity") },
+                )
+            }
+
+            // Then
+            val failure = run.exceptionOrNull() as NativeGenerationFailure
+            assertEquals(NativeGenerationFailure.Category.CONNECTION, failure.category)
+            assertTrue(session.commands.isEmpty())
+            assertNull(session.connection.processId)
+        }
+
+    /**
+     * Starts one inference job and completes the simulated child handshake before returning.
+     *
+     * @author Dmitriy Moroz
+     */
     private fun TestScope.connect(): Session {
         val session = Session().also(sessions::add)
         session.generation = backgroundScope.async {
@@ -304,8 +428,8 @@ class InferencePerformanceConnectionTest {
                 session.connection.run(
                     session.job,
                     NativeGenerationEngine.MNN,
-                    {},
-                    {},
+                    { session.progressUpdates.add(it) },
+                    { session.stages.add(it) },
                     { _, _ -> })
             }
         }
@@ -326,14 +450,22 @@ class InferencePerformanceConnectionTest {
         runCurrent()
     }
 
-    private class Session {
+    /**
+     * Captures work sent through the production host connection and controls the peer lifecycle.
+     *
+     * @param canBind Whether Android accepts this connection's bind request.
+     * @author Dmitriy Moroz
+     */
+    private class Session(canBind: Boolean = true) {
         val incarnation = "a7f4298e-4dfa-4b00-b49a-ec6d6e326fbb"
         val job = "25c57c00-f42d-4f07-a401-8d1b88d7528d"
         val component = ComponentName("test", "Inference")
         val binding = slot<ServiceConnection>()
         val commands = mutableListOf<Message>()
+        val progressUpdates = mutableListOf<LocalDiffusionStatus>()
+        val stages = mutableListOf<NativeGenerationStage>()
         private val context = mockk<Context>(relaxed = true) {
-            every { bindService(any(), capture(binding), any<Int>()) } returns true
+            every { bindService(any(), capture(binding), any<Int>()) } returns canBind
         }
         val connection = AndroidInferenceConnection(context)
         lateinit var generation: Deferred<Result<Unit>>
@@ -348,6 +480,20 @@ class InferencePerformanceConnectionTest {
 
         fun requestId() = commands.last { it.what == InferenceProtocol.READ_PERFORMANCE }
             .data.getLong(InferenceProtocol.RESOURCE_REQUEST_ID)
+
+        /**
+         * Delivers a sampling event from the established worker as part of its normal lifecycle.
+         *
+         * @param current Number of completed sampling steps.
+         * @param total Requested sampling steps.
+         * @author Dmitriy Moroz
+         */
+        fun reportProgress(current: Int, total: Int) {
+            send(InferenceProtocol.PROGRESS) {
+                data.putInt(InferenceProtocol.CURRENT, current)
+                data.putInt(InferenceProtocol.TOTAL, total)
+            }
+        }
 
         fun respond(requestId: Long, mutate: Message.() -> Unit = {}) {
             send(InferenceProtocol.PERFORMANCE) {

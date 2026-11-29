@@ -30,6 +30,8 @@ kotlin {
         }
         androidUnitTest.dependencies {
             implementation(libs.test.junit)
+            implementation(libs.test.mockk)
+            implementation(libs.test.coroutines)
             implementation(libs.test.roboelectric)
             implementation(libs.test.compose.junit)
             implementation(libs.test.compose.manifest)

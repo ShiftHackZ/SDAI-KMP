@@ -1,21 +1,18 @@
 package com.shifthackz.aisdv1.domain.entity.benchmark
 
-import com.shifthackz.aisdv1.domain.entity.benchmark.BenchmarkProviderRecommendation
-import com.shifthackz.aisdv1.domain.entity.benchmark.BenchmarkDeviceInfo
-import com.shifthackz.aisdv1.domain.entity.benchmark.BenchmarkAccelerator
-import com.shifthackz.aisdv1.domain.entity.benchmark.BenchmarkAccelerationStatus
-import com.shifthackz.aisdv1.domain.policy.benchmark.BenchmarkRecommendationPolicy
-import com.shifthackz.aisdv1.domain.entity.benchmark.BenchmarkAccelerationCapability
-import com.shifthackz.aisdv1.domain.entity.benchmark.BenchmarkProviderIssue
-import com.shifthackz.aisdv1.domain.entity.benchmark.accelerationCapabilities
-import com.shifthackz.aisdv1.domain.entity.benchmark.BenchmarkPlatform
 import com.shifthackz.aisdv1.domain.entity.SdxlBackend
 import com.shifthackz.aisdv1.domain.entity.ServerSource
+import com.shifthackz.aisdv1.domain.policy.benchmark.BenchmarkRecommendationPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Verifies provider eligibility, safe generation settings and displayed estimates from benchmark results.
+ *
+ * @author Dmitriy Moroz
+ */
 class BenchmarkRecommendationPolicyTest {
 
     @Test
@@ -220,6 +217,251 @@ class BenchmarkRecommendationPolicyTest {
         assertTrue(BenchmarkProviderIssue.ACCELERATOR_API_NOT_AVAILABLE in bonsai.issues)
 
     }
+
+    @Test
+    fun `given an unknown benchmark platform, provider recommendation is requested, expected safe defaults without a local provider`() {
+        // Given
+        val device = strongAndroid().copy(platform = BenchmarkPlatform.UNKNOWN)
+
+        // When
+        val providers = recommendationsFor(device, totalScore = 5_200)
+        val fallback = BenchmarkRecommendationPolicy.fallbackRecommendation(providers)
+
+        // Then
+        assertTrue(providers.isEmpty())
+        assertEquals(emptyList<ServerSource>(), fallback.providers)
+        assertEquals(256, fallback.width)
+        assertEquals(256, fallback.height)
+        assertEquals(8, fallback.samplingSteps)
+        assertEquals(6f, fallback.cfgScale)
+        assertEquals(1, fallback.batchCount)
+        assertFalse(fallback.backgroundGeneration)
+        assertEquals(SdxlBackend.CPU, fallback.sdxlBackend)
+    }
+
+    @Test
+    fun `given the primary recommended profile contains zero dimensions and steps, fallback is requested, expected invalid fields replaced independently`() {
+        // Given
+        val primary = recommendationsFor(strongAndroid(), totalScore = 4_400)
+            .first().copy(width = 0, height = 384, samplingSteps = 0, cfgScale = 0f, batchCount = 0)
+
+        // When
+        val fallback = BenchmarkRecommendationPolicy.fallbackRecommendation(listOf(primary))
+
+        // Then
+        assertEquals(listOf(primary.provider), fallback.providers)
+        assertEquals(256, fallback.width)
+        assertEquals(384, fallback.height)
+        assertEquals(8, fallback.samplingSteps)
+        assertEquals(6f, fallback.cfgScale)
+        assertEquals(1, fallback.batchCount)
+    }
+
+    @Test
+    fun `given Android hardware has sufficient memory but a low score, the model profile is chosen, expected small ONNX settings with a score warning`() {
+        // Given
+        val device = strongAndroid()
+
+        // When
+        val result = recommendationsFor(device, totalScore = 1_200)
+        val onnx = result.provider(ServerSource.LOCAL_MICROSOFT_ONNX)
+
+        // Then
+        assertEquals(256, onnx.width)
+        assertEquals(8, onnx.samplingSteps)
+        assertEquals(listOf(BenchmarkProviderIssue.LOW_SCORE), onnx.issues)
+        assertFalse(result.provider(ServerSource.LOCAL_STABLE_DIFFUSION_CPP).recommended)
+    }
+
+    @Test
+    fun `given Android scores below the MediaPipe and SDXL thresholds, benchmark completes, expected intermediate ONNX and low score warnings`() {
+        // Given
+        val device = strongAndroid()
+
+        // When
+        val result = recommendationsFor(device, totalScore = 2_100)
+        val onnx = result.provider(ServerSource.LOCAL_MICROSOFT_ONNX)
+        val mediaPipe = result.provider(ServerSource.LOCAL_GOOGLE_MEDIA_PIPE)
+        val sdxl = result.provider(ServerSource.LOCAL_STABLE_DIFFUSION_CPP)
+
+        // Then
+        assertEquals(384, onnx.width)
+        assertEquals(12, onnx.samplingSteps)
+        assertEquals(47, onnx.estimatedTimeSeconds)
+        assertFalse(mediaPipe.recommended)
+        assertEquals(listOf(BenchmarkProviderIssue.LOW_SCORE), mediaPipe.issues)
+        assertFalse(sdxl.recommended)
+        assertEquals(listOf(BenchmarkProviderIssue.LOW_SCORE), sdxl.issues)
+    }
+
+    @Test
+    fun `given an Android device can run local models at a moderate score, profiles are chosen, expected foreground generation with reduced MediaPipe and SDXL sizes`() {
+        // Given
+        val device = strongAndroid().copy(totalRamMb = 8_192L)
+
+        // When
+        val result = recommendationsFor(device, totalScore = 2_900)
+        val mediaPipe = result.provider(ServerSource.LOCAL_GOOGLE_MEDIA_PIPE)
+        val sdxl = result.provider(ServerSource.LOCAL_STABLE_DIFFUSION_CPP)
+
+        // Then
+        assertTrue(mediaPipe.recommended)
+        assertEquals(384, mediaPipe.width)
+        assertEquals(14, mediaPipe.samplingSteps)
+        assertFalse(mediaPipe.backgroundGeneration)
+        assertTrue(sdxl.recommended)
+        assertEquals(256, sdxl.width)
+        assertEquals(10, sdxl.samplingSteps)
+        assertFalse(sdxl.backgroundGeneration)
+        assertEquals(SdxlBackend.CPU, sdxl.sdxlBackend)
+    }
+
+    @Test
+    fun `given a high scoring Android device without NNAPI, its profiles are chosen, expected larger SDXL profile and unavailable MediaPipe`() {
+        // Given
+        val device = strongAndroid().copy(accelerators = listOf(BenchmarkAccelerator.OPEN_CL))
+
+        // When
+        val result = recommendationsFor(device, totalScore = 5_400)
+        val mediaPipe = result.provider(ServerSource.LOCAL_GOOGLE_MEDIA_PIPE)
+        val sdxl = result.provider(ServerSource.LOCAL_STABLE_DIFFUSION_CPP)
+
+        // Then
+        assertFalse(mediaPipe.recommended)
+        assertEquals(listOf(BenchmarkProviderIssue.ACCELERATOR_API_NOT_AVAILABLE), mediaPipe.issues)
+        assertEquals(512, sdxl.width)
+        assertEquals(18, sdxl.samplingSteps)
+        assertTrue(sdxl.backgroundGeneration)
+        assertEquals(SdxlBackend.CPU, sdxl.sdxlBackend)
+    }
+
+    @Test
+    fun `given a midrange iOS device supports Core ML and Metal, profiles are chosen, expected distinct step counts with background support`() {
+        // Given
+        val device = iphone().copy(model = "iPhone 14", totalRamMb = 6_144L)
+
+        // When
+        val result = recommendationsFor(device, totalScore = 4_300)
+        val coreMl = result.provider(ServerSource.LOCAL_APPLE_CORE_ML)
+        val bonsai = result.provider(ServerSource.LOCAL_APPLE_BONSAI)
+
+        // Then
+        assertEquals(512, coreMl.width)
+        assertEquals(30, coreMl.samplingSteps)
+        assertEquals(39, coreMl.estimatedTimeSeconds)
+        assertTrue(coreMl.backgroundGeneration)
+        assertEquals(512, bonsai.width)
+        assertEquals(16, bonsai.samplingSteps)
+        assertEquals(17, bonsai.estimatedTimeSeconds)
+        assertTrue(bonsai.backgroundGeneration)
+    }
+
+    @Test
+    fun `given a low memory iOS device has Metal without Core ML, profiles are chosen, expected small foreground Bonsai and unavailable Core ML`() {
+        // Given
+        val device = iphone().copy(
+            model = "iPhone 12 mini",
+            totalRamMb = 3_850L,
+            accelerators = listOf(BenchmarkAccelerator.METAL),
+        )
+
+        // When
+        val result = recommendationsFor(device, totalScore = 2_800)
+        val coreMl = result.provider(ServerSource.LOCAL_APPLE_CORE_ML)
+        val bonsai = result.provider(ServerSource.LOCAL_APPLE_BONSAI)
+
+        // Then
+        assertFalse(coreMl.recommended)
+        assertEquals(listOf(BenchmarkProviderIssue.ACCELERATOR_API_NOT_AVAILABLE), coreMl.issues)
+        assertTrue(bonsai.recommended)
+        assertEquals(384, bonsai.width)
+        assertEquals(8, bonsai.samplingSteps)
+        assertEquals(9, bonsai.estimatedTimeSeconds)
+        assertFalse(bonsai.backgroundGeneration)
+    }
+
+    @Test
+    fun `given a four gigabyte iOS device has both runtime APIs, profiles are chosen, expected medium step budgets without background generation`() {
+        // Given
+        val device = iphone().copy(model = "iPhone 12", totalRamMb = 4_096L)
+
+        // When
+        val result = recommendationsFor(device, totalScore = 3_500)
+        val coreMl = result.provider(ServerSource.LOCAL_APPLE_CORE_ML)
+        val bonsai = result.provider(ServerSource.LOCAL_APPLE_BONSAI)
+
+        // Then
+        assertEquals(384, coreMl.width)
+        assertEquals(20, coreMl.samplingSteps)
+        assertFalse(coreMl.backgroundGeneration)
+        assertEquals(384, bonsai.width)
+        assertEquals(12, bonsai.samplingSteps)
+        assertFalse(bonsai.backgroundGeneration)
+    }
+
+    @Test
+    fun `given iOS reports host sized memory and Android reports too little memory, policy reads installed RAM, expected platform bounds applied`() {
+        // Given
+        val ios = iphone().copy(totalRamMb = 32_768L)
+        val android = strongAndroid().copy(totalRamMb = 0, availableRamMb = 256L)
+
+        // When
+        val iosRam = BenchmarkRecommendationPolicy.effectiveRamMb(ios)
+        val androidRam = BenchmarkRecommendationPolicy.effectiveRamMb(android)
+
+        // Then
+        assertEquals(8_192L, iosRam)
+        assertEquals(512L, androidRam)
+    }
+
+    @Test
+    fun `given only the GPU name identifies a Pixel 3a class device, the benchmark chooses settings, expected the conservative ONNX profile`() {
+        // Given
+        val device = strongAndroid().copy(model = "Unknown model", gpuName = "Qualcomm Adreno 615")
+
+        // When
+        val result = recommendationsFor(device, totalScore = 4_400)
+        val onnx = result.provider(ServerSource.LOCAL_MICROSOFT_ONNX)
+
+        // Then
+        assertEquals(256, onnx.width)
+        assertEquals(8, onnx.samplingSteps)
+        assertEquals(listOf(BenchmarkProviderIssue.ONNX_SLOW_LOW_MEMORY), onnx.issues)
+    }
+
+    @Test
+    fun `given tiny and oversized generation requests, the benchmark estimates duration, expected bounded seconds for both`() {
+        // Given
+        val device = strongAndroid()
+
+        // When
+        val tiny = BenchmarkRecommendationPolicy.estimateGenerationSeconds(
+            ServerSource.LOCAL_MICROSOFT_ONNX, 64, 64, 1, 10_000, device
+        )
+        val oversized = BenchmarkRecommendationPolicy.estimateGenerationSeconds(
+            ServerSource.LOCAL_STABLE_DIFFUSION_CPP, 2_048, 2_048, 100, 300, device
+        )
+
+        // Then
+        assertEquals(8, tiny)
+        assertEquals(900, oversized)
+    }
+
+    /**
+     * Keeps component scores fixed while a scenario varies the device or total benchmark score.
+     *
+     * @param device Captured hardware capabilities and memory.
+     * @param totalScore Combined benchmark workload score.
+     * @author Dmitriy Moroz
+     */
+    private fun recommendationsFor(device: BenchmarkDeviceInfo, totalScore: Int) =
+        BenchmarkRecommendationPolicy.providerRecommendations(
+            deviceInfo = device,
+            totalScore = totalScore,
+            cpuScore = 2_000,
+            memoryScore = 1_800,
+            acceleratorScore = 1_100,
+        )
 
     private fun List<BenchmarkProviderRecommendation>.provider(
         source: ServerSource,

@@ -1,5 +1,6 @@
 package com.shifthackz.aisdv1.presentation.gallery.detail
 
+import androidx.lifecycle.viewModelScope
 import com.shifthackz.aisdv1.domain.gateway.GalleryReadGateway
 import com.shifthackz.aisdv1.presentation.gallery.mocks.mockGalleryMemoryBudget
 import com.shifthackz.aisdv1.presentation.gallery.mocks.toGalleryMetadata
@@ -10,7 +11,9 @@ import com.shifthackz.aisdv1.core.common.appbuild.BuildType
 import com.shifthackz.aisdv1.core.common.appbuild.BuildVersion
 import com.shifthackz.aisdv1.core.common.platform.Platform
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
+import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.AiGenerationResult
+import com.shifthackz.aisdv1.domain.entity.GalleryItemMetadata
 import com.shifthackz.aisdv1.domain.usecase.caching.GetLastResultFromCacheUseCase
 import com.shifthackz.aisdv1.domain.usecase.gallery.DeleteGalleryItemUseCase
 import com.shifthackz.aisdv1.domain.usecase.gallery.GetAllGalleryIdsUseCase
@@ -26,14 +29,22 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Test
 
+/**
+ * Checks the gallery detail lifecycle, bounded metadata, and actions through the production ViewModel.
+ *
+ * @author Dmitriy Moroz
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GalleryDetailViewModelTest {
 
@@ -43,11 +54,13 @@ class GalleryDetailViewModelTest {
         override val ui: CoroutineDispatcher = testDispatcher
         override val immediate: CoroutineDispatcher = testDispatcher
     }
+    private var buildType = BuildType.FULL
     private val buildInfoProvider = object : BuildInfoProvider {
         override val isDebug = true
         override val buildNumber = 1
         override val version = BuildVersion()
-        override val type = BuildType.FULL
+        override val type: BuildType
+            get() = buildType
         override val platform: Platform = Platform.ANDROID
     }
     private val getGenerationResultUseCase = mockk<GetGenerationResultUseCase>()
@@ -60,6 +73,8 @@ class GalleryDetailViewModelTest {
     private val router = mockk<GalleryDetailRouter>(relaxed = true)
     private val galleryReads = mockk<GalleryReadGateway>()
     private val platformActions = mockk<GalleryDetailPlatformActions>()
+    private val errors = mutableListOf<Throwable>()
+    private var activeViewModel: GalleryDetailViewModel? = null
 
     @Before
     fun initialize() {
@@ -81,6 +96,11 @@ class GalleryDetailViewModelTest {
         coEvery { platformActions.saveImage(any()) } returns GalleryDetailActionResult.Done
         coEvery { platformActions.shareImage(any()) } returns GalleryDetailActionResult.Done
         coEvery { platformActions.shareText(any()) } returns GalleryDetailActionResult.Done
+    }
+
+    @After
+    fun close() {
+        activeViewModel?.viewModelScope?.cancel()
     }
 
     @Test
@@ -463,6 +483,200 @@ class GalleryDetailViewModelTest {
             Assert.assertEquals(1, viewModel.state.value.pagerCurrentIndex)
         }
 
+    @Test
+    fun `given a transient cached result is opened in the FOSS build, detail loads, expected one cached page without reporting action`() =
+        runTest(testDispatcher) {
+            // Given
+            buildType = BuildType.FOSS
+            val cached = mockAiGenerationResult.copy(id = 0)
+            coEvery { getLastResultFromCacheUseCase() } returns cached
+
+            // When
+            val model = createViewModel(itemId = 0)
+            advanceUntilIdle()
+
+            // Then
+            val content = checkNotNull(model.state.value.content)
+            Assert.assertEquals(cached.image, content.imageBase64)
+            Assert.assertFalse(content.showReportButton)
+            Assert.assertEquals(listOf(content), model.state.value.pagerContents)
+            coVerify(exactly = 0) { getAllGalleryIdsUseCase() }
+            coVerify(exactly = 1) { getLastResultFromCacheUseCase() }
+        }
+
+    @Test
+    fun `given detail metadata is missing from current stored order, a direct image route opens, expected isolated page retains its identity`() =
+        runTest(testDispatcher) {
+            // Given
+            coEvery { getAllGalleryIdsUseCase() } returns listOf(17L, 19L)
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertEquals(listOf(ITEM_ID), model.state.value.galleryItemIds)
+            Assert.assertEquals(ITEM_ID, model.state.value.content?.id)
+            Assert.assertEquals(0, model.state.value.pagerCurrentIndex)
+            Assert.assertEquals(1, model.state.value.pagerContents.size)
+        }
+
+    @Test
+    fun `given a saved image detail has no database metadata, route initialization fails, expected loading ends with error`() =
+        runTest(testDispatcher) {
+            // Given
+            val failure = IllegalStateException()
+            coEvery { galleryReads.metadata(listOf(ITEM_ID)) } throws failure
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertFalse(model.state.value.loading)
+            Assert.assertNull(model.state.value.content)
+            Assert.assertEquals(
+                GalleryDetailDialog.Error(Localization.string("error_generic")),
+                model.state.value.dialog
+            )
+            Assert.assertEquals(listOf<Throwable>(failure), errors)
+        }
+
+    @Test
+    fun `given the original image tab is selected, Share is pressed, expected input image sent and metadata retained`() =
+        runTest(testDispatcher) {
+            // Given
+            val model = createViewModel()
+            advanceUntilIdle()
+            model.processIntent(GalleryDetailIntent.SelectTab(GalleryDetailTab.ORIGINAL))
+            val content = model.state.value.content
+
+            // When
+            model.processIntent(GalleryDetailIntent.Share.Image)
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) { platformActions.shareImage(mockAiGenerationResult.inputImage) }
+            Assert.assertEquals(content, model.state.value.content)
+            Assert.assertEquals(GalleryDetailDialog.None, model.state.value.dialog)
+        }
+
+    @Test
+    fun `given a platform cannot save the gallery image, export is requested, expected visible fallback error that can be dismissed`() =
+        runTest(testDispatcher) {
+            // Given
+            val model = createViewModel()
+            advanceUntilIdle()
+            coEvery { platformActions.saveImage(any()) } returns GalleryDetailActionResult.Unsupported
+
+            // When
+            model.processIntent(GalleryDetailIntent.Export.Image)
+            advanceUntilIdle()
+            val activeDialog = model.state.value.dialog
+            model.processIntent(GalleryDetailIntent.DismissDialog)
+
+            // Then
+            coVerify(exactly = 1) { platformActions.saveImage(mockAiGenerationResult.image) }
+            Assert.assertEquals(
+                GalleryDetailDialog.Error(Localization.string("error_generic")),
+                activeDialog
+            )
+            Assert.assertEquals(GalleryDetailDialog.None, model.state.value.dialog)
+        }
+
+    @Test
+    fun `given the last gallery image cannot be deleted, delete is confirmed, expected current image retained and error offered`() =
+        runTest(testDispatcher) {
+            // Given
+            val model = createViewModel()
+            advanceUntilIdle()
+            val failure = IllegalStateException("Image currently in use")
+            coEvery { deleteGalleryItemUseCase(ITEM_ID) } throws failure
+
+            // When
+            model.processIntent(GalleryDetailIntent.Delete.Confirm)
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertEquals(ITEM_ID, model.state.value.content?.id)
+            Assert.assertEquals(
+                GalleryDetailDialog.Error(checkNotNull(failure.message)),
+                model.state.value.dialog
+            )
+            verify(exactly = 0) { router.navigateBack() }
+        }
+
+    @Test
+    fun `given gallery detail is visible, external metadata flags and revision change, expected current and buffered page updated together`() =
+        runTest(testDispatcher) {
+            // Given
+            val changes = MutableSharedFlow<GalleryItemMetadata?>()
+            every { galleryReads.observeItem(ITEM_ID) } returns changes
+            val model = createViewModel()
+            advanceUntilIdle()
+            val updated = mockAiGenerationResult.toGalleryMetadata().copy(
+                imageRevision = "revision-after-edit",
+                isHidden = true,
+                isLiked = true,
+            )
+
+            // When
+            changes.emit(updated)
+            advanceUntilIdle()
+
+            // Then
+            val current = checkNotNull(model.state.value.content)
+            Assert.assertEquals(updated.imageRevision, current.imageRevision)
+            Assert.assertTrue(current.hidden)
+            Assert.assertTrue(current.liked)
+            Assert.assertEquals(current, model.state.value.pagerContents.single())
+        }
+
+    @Test
+    fun `given the active detail image is deleted elsewhere, metadata observer receives removal, expected navigation out of detail`() =
+        runTest(testDispatcher) {
+            // Given
+            val changes = MutableSharedFlow<GalleryItemMetadata?>()
+            every { galleryReads.observeItem(ITEM_ID) } returns changes
+            createViewModel()
+            advanceUntilIdle()
+
+            // When
+            changes.emit(null)
+            advanceUntilIdle()
+
+            // Then
+            verify(exactly = 1) { router.navigateBack() }
+            coVerify(exactly = 0) { deleteGalleryItemUseCase(any()) }
+        }
+
+    @Test
+    fun `given neighboring metadata fails to prefetch, the current image opens, expected current page usable and failure reported`() =
+        runTest(testDispatcher) {
+            // Given
+            val neighbor = ITEM_ID + 1
+            val failure = IllegalStateException("Adjacent image metadata unavailable")
+            coEvery { getAllGalleryIdsUseCase() } returns listOf(ITEM_ID, neighbor)
+            coEvery { galleryReads.metadata(listOf(ITEM_ID, neighbor)) } throws failure
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertEquals(ITEM_ID, model.state.value.content?.id)
+            Assert.assertEquals(listOf(ITEM_ID), model.state.value.pagerContents.map { it.id })
+            Assert.assertEquals(GalleryDetailDialog.None, model.state.value.dialog)
+            Assert.assertEquals(listOf<Throwable>(failure), errors)
+        }
+
+    /**
+     * Opens a detail route using production metadata mapping and a bounded pager cache.
+     *
+     * @param itemId Gallery identity, or zero for an unsaved cache result.
+     * @param pagerBuffer Number of neighboring items retained on each side.
+     * @author Dmitriy Moroz
+     */
     private fun TestScope.createViewModel(
         itemId: Long = ITEM_ID,
         pagerBuffer: Int = GALLERY_DETAIL_PAGER_BUFFER,
@@ -483,7 +697,8 @@ class GalleryDetailViewModelTest {
         router = router,
         platformActions = platformActions,
         pagerBuffer = pagerBuffer,
-    )
+        onError = errors::add,
+    ).also { activeViewModel = it }
 
     private companion object {
         const val ITEM_ID = 5598L

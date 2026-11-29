@@ -2,9 +2,14 @@ package com.shifthackz.aisdv1.presentation.civitai.preview
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.CivitaiAccount
 import com.shifthackz.aisdv1.domain.entity.CivitaiUpload
@@ -73,6 +78,141 @@ class CivitaiScreenContentTest {
 
         // Then
         assertEquals(listOf(CivitaiIntent.ConfirmAutoUpload), intents)
+    }
+
+    @Test
+    fun `given signed out Civitai settings, sign in is pressed, expected the account sign-in intent only`() {
+        // Given
+        val intents = mutableListOf<CivitaiIntent>()
+        val state = CivitaiState(isBusy = false)
+
+        // When
+        compose.setContent {
+            CivitaiPreviewTheme { CivitaiContent(state, intents::add, openUrl = {}) }
+        }
+        compose.onNodeWithText(Localization.string("civitai_sign_in")).performClick()
+
+        // Then
+        compose.runOnIdle { assertEquals(listOf(CivitaiIntent.SignIn), intents) }
+    }
+
+    @Test
+    fun `given Civitai manual connection is available, a key is supplied and submitted, expected one connection intent and disabled empty form afterward`() {
+        // Given
+        val intents = mutableListOf<CivitaiIntent>()
+        val state = CivitaiState(isBusy = false)
+        val connect = Localization.string("civitai_connect")
+        val sample = "local-test-value"
+        compose.setContent {
+            CivitaiPreviewTheme { CivitaiContent(state, intents::add, openUrl = {}) }
+        }
+
+        // When
+        compose.onNodeWithText(connect).performClick()
+        compose.onNode(hasSetTextAction()).performTextReplacement(sample)
+        compose.onAllNodesWithText(connect).onLast().performClick()
+
+        // Then
+        compose.onAllNodesWithText(connect).onLast().assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(sample, (intents.single() as CivitaiIntent.Connect).key) }
+    }
+
+    @Test
+    fun `given the Civitai manual connection form is open, get key is pressed, expected the account management URL requested`() {
+        // Given
+        val openedUrls = mutableListOf<String>()
+        val state = CivitaiState(isBusy = false)
+        compose.setContent {
+            CivitaiPreviewTheme {
+                CivitaiContent(
+                    state,
+                    processIntent = {},
+                    openUrl = openedUrls::add
+                )
+            }
+        }
+
+        // When
+        compose.onNodeWithText(Localization.string("civitai_connect")).performClick()
+        compose.onNodeWithText(Localization.string("civitai_get_key")).performClick()
+
+        // Then
+        compose.runOnIdle { assertEquals(listOf("https://civitai.com/user/account"), openedUrls) }
+    }
+
+    @Test
+    fun `given a connected Civitai account, disconnect and Back are pressed, expected one request for each action`() {
+        // Given
+        val account = CivitaiAccount(id = 1, username = "sample_creator")
+        val state = CivitaiState(account = account, isBusy = false)
+        val intents = mutableListOf<CivitaiIntent>()
+        compose.setContent {
+            CivitaiPreviewTheme { CivitaiContent(state, intents::add, openUrl = {}) }
+        }
+
+        // When
+        compose.onNodeWithText(Localization.string("civitai_disconnect")).performClick()
+        compose.onNodeWithContentDescription(Localization.string("action_back")).performClick()
+
+        // Then
+        compose.onNodeWithText(account.username).assertIsDisplayed()
+        compose.runOnIdle {
+            assertEquals(
+                listOf(CivitaiIntent.Disconnect, CivitaiIntent.Back),
+                intents
+            )
+        }
+    }
+
+    @Test
+    fun `given automatic Civitai publishing is off, the account toggle is pressed, expected a request to begin consent`() {
+        // Given
+        val account = CivitaiAccount(id = 1, username = "sample_creator")
+        val state = CivitaiState(account = account, isBusy = false, isAutoUploadEnabled = false)
+        val intents = mutableListOf<CivitaiIntent>()
+        compose.setContent {
+            CivitaiPreviewTheme { CivitaiContent(state, intents::add, openUrl = {}) }
+        }
+
+        // When
+        compose.onNodeWithText(Localization.string("civitai_auto_upload")).performClick()
+
+        // Then
+        compose.runOnIdle { assertEquals(listOf(CivitaiIntent.EnableAutoUpload), intents) }
+    }
+
+    @Test
+    fun `given automatic Civitai publishing is already enabled, the user switches it off, expected only the disable request`() {
+        // Given
+        val account = CivitaiAccount(id = 1, username = "sample_creator")
+        val state = CivitaiState(account = account, isBusy = false, isAutoUploadEnabled = true)
+        val intents = mutableListOf<CivitaiIntent>()
+        compose.setContent {
+            CivitaiPreviewTheme { CivitaiContent(state, intents::add, openUrl = {}) }
+        }
+
+        // When
+        compose.onNodeWithText(Localization.string("civitai_auto_upload")).performClick()
+
+        // Then
+        compose.runOnIdle { assertEquals(listOf(CivitaiIntent.DisableAutoUpload), intents) }
+    }
+
+    @Test
+    fun `given the Civitai connection failed, the user acknowledges the error, expected dismissal and no connection retry`() {
+        // Given
+        val state = CivitaiState(isBusy = false, hasFailed = true)
+        val intents = mutableListOf<CivitaiIntent>()
+        compose.setContent {
+            CivitaiPreviewTheme { CivitaiContent(state, intents::add, openUrl = {}) }
+        }
+
+        // When
+        compose.onNodeWithText(Localization.string("ok")).performClick()
+
+        // Then
+        compose.onNodeWithText(Localization.string("error_generic")).assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(CivitaiIntent.Dismiss), intents) }
     }
 
     @Test

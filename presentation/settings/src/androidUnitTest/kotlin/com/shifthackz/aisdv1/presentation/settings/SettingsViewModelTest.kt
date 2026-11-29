@@ -7,6 +7,9 @@ import com.shifthackz.aisdv1.core.common.appbuild.BuildVersion
 import com.shifthackz.aisdv1.core.common.links.LinksProvider
 import com.shifthackz.aisdv1.core.common.platform.Platform
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
+import com.shifthackz.aisdv1.domain.entity.ColorToken
+import com.shifthackz.aisdv1.domain.entity.DarkThemeToken
+import com.shifthackz.aisdv1.domain.entity.Grid
 import com.shifthackz.aisdv1.domain.entity.NetworkUsage
 import com.shifthackz.aisdv1.domain.entity.NetworkTimeout
 import com.shifthackz.aisdv1.domain.entity.ServerSource
@@ -53,6 +56,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import com.shifthackz.aisdv1.domain.entity.UpscalerSource
@@ -566,6 +570,176 @@ class SettingsViewModelTest {
             verify(exactly = 0) { preferenceManager.backgroundGeneration = true }
         }
 
+    @Test
+    fun `given Android can save media without legacy permission, Save to media is enabled then disabled, expected immediate persistence both ways`() =
+        runTest {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(SettingsIntent.UpdateFlag.SaveToMediaStore(true))
+            val isEnabled = viewModel.state.value.saveToMediaStore
+            viewModel.processIntent(SettingsIntent.UpdateFlag.SaveToMediaStore(false))
+
+            // Then
+            assertTrue(isEnabled)
+            assertFalse(viewModel.state.value.saveToMediaStore)
+            assertEquals(SettingsModal.None, viewModel.state.value.screenModal)
+            verify(exactly = 1) { preferenceManager.saveToMediaStore = true }
+            verify(exactly = 1) { preferenceManager.saveToMediaStore = false }
+            assertEquals(0, platformActions.storagePermissionRequests)
+        }
+
+    @Test
+    fun `given Android storage permission is required, the permission is granted, expected media preference saved after request`() =
+        runTest {
+            // Given
+            platformActions.requiresStoragePermissionForMediaStoreOverride = true
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(SettingsIntent.UpdateFlag.SaveToMediaStore(true))
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(1, platformActions.storagePermissionRequests)
+            assertEquals(SettingsModal.None, viewModel.state.value.screenModal)
+            verify(exactly = 1) { preferenceManager.saveToMediaStore = true }
+        }
+
+    @Test
+    fun `given a device cannot run background generation, a saved enabled preference is loaded, expected unsupported toggle cleared`() =
+        runTest {
+            // Given
+            platformActions.isBackgroundGenerationSupported = false
+            settings.value = settings.value.copy(backgroundGeneration = true)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(SettingsIntent.UpdateFlag.BackgroundGeneration(true))
+            advanceUntilIdle()
+
+            // Then
+            assertFalse(viewModel.state.value.backgroundGeneration)
+            assertFalse(viewModel.state.value.backgroundGenerationAvailable)
+            verify(exactly = 2) { preferenceManager.backgroundGeneration = false }
+            verify(exactly = 0) { preferenceManager.backgroundGeneration = true }
+            assertEquals(0, platformActions.notificationPermissionRequests)
+        }
+
+    @Test
+    fun `given Android background generation is active, its toggle is disabled, expected immediate update without permission request`() =
+        runTest {
+            // Given
+            settings.value = settings.value.copy(backgroundGeneration = true)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.backgroundGeneration)
+
+            // When
+            viewModel.processIntent(SettingsIntent.UpdateFlag.BackgroundGeneration(false))
+
+            // Then
+            assertFalse(viewModel.state.value.backgroundGeneration)
+            verify(exactly = 1) { preferenceManager.backgroundGeneration = false }
+            assertEquals(0, platformActions.notificationPermissionRequests)
+        }
+
+    @Test
+    fun `given Settings shows generation and monitoring options, user updates them, expected independent preferences persisted`() =
+        runTest {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(SettingsIntent.UpdateFlag.AdvancedFormVisibility(true))
+            viewModel.processIntent(SettingsIntent.UpdateFlag.AutoSaveResult(false))
+            viewModel.processIntent(SettingsIntent.UpdateFlag.DimScreen(false))
+            viewModel.processIntent(SettingsIntent.UpdateFlag.MonitorConnection(true))
+            viewModel.processIntent(SettingsIntent.UpdateFlag.NNAPI(true))
+            viewModel.processIntent(SettingsIntent.UpdateFlag.TaggedInput(true))
+
+            // Then
+            verify(exactly = 1) {
+                preferenceManager.formAdvancedOptionsAlwaysShow = true
+                preferenceManager.autoSaveAiResults = false
+                preferenceManager.shouldDimScreen = false
+                preferenceManager.monitorConnectivity = true
+                preferenceManager.localOnnxUseNNAPI = true
+                preferenceManager.formPromptTaggedInput = true
+            }
+        }
+
+    @Test
+    fun `given system theme and palette options are visible, custom appearance is selected, expected settings store the chosen modes and tokens`() =
+        runTest {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            val palette = ColorToken.entries.last()
+            val theme = DarkThemeToken.MOCHA
+
+            // When
+            viewModel.processIntent(SettingsIntent.UpdateFlag.DynamicColors(false))
+            viewModel.processIntent(SettingsIntent.UpdateFlag.SystemDarkTheme(false))
+            viewModel.processIntent(SettingsIntent.UpdateFlag.DarkTheme(true))
+            viewModel.processIntent(SettingsIntent.NewColorToken(palette))
+            viewModel.processIntent(SettingsIntent.NewDarkThemeToken(theme))
+
+            // Then
+            verify(exactly = 1) {
+                preferenceManager.designUseSystemColorPalette = false
+                preferenceManager.designUseSystemDarkTheme = false
+                preferenceManager.designDarkTheme = true
+                preferenceManager.designColorToken = palette.name
+                preferenceManager.designDarkThemeToken = theme.name
+            }
+        }
+
+    @Test
+    fun `given Settings gallery uses two columns, a new grid is picked, expected preference written and chooser dismissed`() =
+        runTest {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            viewModel.processIntent(SettingsIntent.Action.GalleryGrid.Pick)
+            assertEquals(SettingsModal.GalleryGrid(Grid.Fixed2), viewModel.state.value.screenModal)
+
+            // When
+            viewModel.processIntent(SettingsIntent.Action.GalleryGrid.Set(Grid.Fixed4))
+
+            // Then
+            verify(exactly = 1) { preferenceManager.galleryGrid = Grid.Fixed4 }
+            assertEquals(SettingsModal.None, viewModel.state.value.screenModal)
+        }
+
+    @Test
+    fun `given the Settings developer option is locked, the version row is tapped seven times, expected one unlock notification`() =
+        runTest {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            repeat(6) { viewModel.processIntent(SettingsIntent.Action.AppVersion) }
+            assertEquals(0, platformActions.unlockNotifications)
+
+            // When
+            viewModel.processIntent(SettingsIntent.Action.AppVersion)
+
+            // Then
+            verify(exactly = 1) { preferenceManager.developerMode = true }
+            assertEquals(1, platformActions.unlockNotifications)
+        }
+
+    /**
+     * Uses one scheduler for observing stored settings, changing permissions and publishing state.
+     *
+     * @param buildInfoProvider Build description and availability rules for the selected platform.
+     * @author Dmitriy Moroz
+     */
     private fun TestScope.createViewModel(
         buildInfoProvider: BuildInfoProvider = TestBuildInfoProvider,
     ): SettingsViewModel {
@@ -664,6 +838,13 @@ private class TestSettingsPlatformActions : SettingsPlatformActions {
     var requiresStoragePermissionForMediaStoreOverride = false
     var storagePermissionGranted = true
     var notificationPermissionGranted = true
+    var isBackgroundGenerationSupported = true
+    var storagePermissionRequests = 0
+        private set
+    var notificationPermissionRequests = 0
+        private set
+    var unlockNotifications = 0
+        private set
     var appCacheBytes = 0L
     var visibleStorageThresholdBytes = 0L
     val modelBytes = mutableMapOf<String, Long>()
@@ -671,14 +852,21 @@ private class TestSettingsPlatformActions : SettingsPlatformActions {
 
     override val requiresStoragePermissionForMediaStore: Boolean
         get() = requiresStoragePermissionForMediaStoreOverride
-    override val supportsBackgroundGeneration: Boolean = true
+    override val supportsBackgroundGeneration: Boolean
+        get() = isBackgroundGenerationSupported
     override val supportsConnectionTimeout: Boolean = true
     override val isNnapiAvailable: Boolean = true
     override val backgroundGenerationWarningKey = "settings_item_background_generation_warning"
 
-    override suspend fun requestStoragePermission(): Boolean = storagePermissionGranted
+    override suspend fun requestStoragePermission(): Boolean {
+        storagePermissionRequests++
+        return storagePermissionGranted
+    }
 
-    override suspend fun requestNotificationPermission(): Boolean = notificationPermissionGranted
+    override suspend fun requestNotificationPermission(): Boolean {
+        notificationPermissionRequests++
+        return notificationPermissionGranted
+    }
 
     override fun mapStorageBytesForUi(bytes: Long): Long {
         val safeBytes = bytes.coerceAtLeast(0L)
@@ -701,7 +889,9 @@ private class TestSettingsPlatformActions : SettingsPlatformActions {
 
     override fun shareLogFile() = Unit
 
-    override fun showDeveloperModeUnlocked() = Unit
+    override fun showDeveloperModeUnlocked() {
+        unlockNotifications++
+    }
 
     override fun openAppSettings() = Unit
 }

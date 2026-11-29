@@ -1,9 +1,14 @@
 package com.shifthackz.aisdv1.presentation.configuration.setup
 
+import com.shifthackz.aisdv1.domain.entity.DownloadState
 import com.shifthackz.aisdv1.domain.entity.LocalAiModel
 import com.shifthackz.aisdv1.domain.entity.ServerSource
 import com.shifthackz.aisdv1.presentation.configuration.setup.component.mainButtonEnabled
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -122,6 +127,110 @@ class ServerSetupCustomSelectionTest(
 
         // Then
         assertEquals(false, selected.mainButtonEnabled)
+    }
+
+    @Test
+    fun `given each custom model form has an old path error, the user replaces the active path, expected only the active error cleared`() {
+        // Given
+        val error = ServerSetupState.ValidationError.EmptyField
+        val initial = ServerSetupState(
+            mode = source,
+            localMnnCustomModelPath = "/models/MNN",
+            localOnnxCustomModelPath = "/models/ONNX",
+            localMediaPipeCustomModelPath = "/models/MediaPipe",
+            localSdxlCustomModelPath = "/models/SDXL",
+            localCustomMnnPathValidationError = error,
+            localCustomOnnxPathValidationError = error,
+            localCustomMediaPipePathValidationError = error,
+            localCustomSdxlPathValidationError = error,
+        )
+        val unrelated = catalogs().map { it[0] as ServerSource }.filter { it != source }
+        val replacement = "/storage/Download/Selected model"
+
+        // When
+        val updated = initial.withLocalCustomModelPath(replacement)
+
+        // Then
+        assertEquals(error, initial.localCustomModelPathValidationError)
+        assertEquals(replacement, updated.localCustomModelPath)
+        assertNull(updated.localCustomModelPathValidationError)
+        unrelated.forEach {
+            assertEquals(
+                initial.copy(mode = it).localCustomModelPath,
+                updated.copy(mode = it).localCustomModelPath
+            )
+            assertEquals(error, updated.copy(mode = it).localCustomModelPathValidationError)
+        }
+    }
+
+    @Test
+    fun `given a local catalog row is downloading, its provider receives a progress update while a remote form is open, expected progress retained only for its owner`() {
+        // Given
+        val catalog = custom.copy(id = "catalog-model", selected = false, downloaded = false)
+        val settings = ServerSetupState(mode = ServerSource.AUTOMATIC1111).withCatalogResult(
+            custom.type,
+            listOf(custom, catalog),
+            LocalCatalogStatus.READY,
+        )
+        val row = settings.catalogModels(custom.type).first { it.id == catalog.id }
+
+        // When
+        val updated = settings.withUpdatedLocalModel(
+            row.copy(downloadState = DownloadState.Downloading(45)),
+            type = custom.type,
+        )
+
+        // Then
+        assertTrue(updated.localModels.isEmpty())
+        assertEquals(setOf(row.id), updated.localCatalogActiveDownloads.getValue(custom.type))
+        assertEquals(
+            DownloadState.Downloading(45),
+            updated.copy(mode = source).localModels.first { it.id == row.id }.downloadState,
+        )
+    }
+
+    @Test
+    fun `given a selected downloaded model was removed, its captured owner updates, expected row deselected and catalog remembers removal`() {
+        // Given
+        val catalog = custom.copy(id = "catalog-model", selected = true, downloaded = true)
+        val initial = ServerSetupState(mode = source).withCatalogResult(
+            custom.type,
+            listOf(custom, catalog),
+            LocalCatalogStatus.READY,
+        )
+        val row = initial.catalogModels(custom.type).first { it.id == catalog.id }
+        val confirmation = ServerSetupState.Modal.DeleteLocalModelConfirm(row, custom.type)
+
+        // When
+        val deleted = initial.copy(mode = ServerSource.AUTOMATIC1111, modal = confirmation)
+            .withDeletedLocalModel(row, custom.type)
+
+        // Then
+        val updated = deleted.catalogModels(custom.type).first { it.id == row.id }
+        assertFalse(updated.downloaded)
+        assertFalse(updated.selected)
+        assertEquals(setOf(row.id), deleted.localCatalogDeletedModelIds.getValue(custom.type))
+        assertTrue(deleted.localCatalogSelectionOverrides.containsKey(custom.type))
+        assertNull(deleted.localCatalogSelectionOverrides[custom.type])
+        assertEquals(ServerSetupState.Modal.None, deleted.modal)
+    }
+
+    @Test
+    fun `given a stale setup picker offers a row absent from the active catalog, selection is attempted, expected current choice preserved`() {
+        // Given
+        val initial = ServerSetupState(mode = source).withCatalogResult(
+            custom.type,
+            listOf(custom.copy(selected = true)),
+            LocalCatalogStatus.READY,
+        )
+        val stale = initial.catalogModels(custom.type).single().copy(id = "removed-model")
+
+        // When
+        val selected = initial.withSelectedLocalModel(stale)
+
+        // Then
+        assertSame(initial, selected)
+        assertTrue(selected.localModels.single().selected)
     }
 
     companion object {
