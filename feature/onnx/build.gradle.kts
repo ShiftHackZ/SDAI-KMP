@@ -15,5 +15,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.microsoft.onnx.runtime.android)
         }
+        androidUnitTest.dependencies {
+            implementation(libs.test.junit)
+        }
     }
 }

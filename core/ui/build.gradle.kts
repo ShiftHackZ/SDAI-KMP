@@ -21,8 +21,9 @@ kotlin {
             api(libs.androidx.lifecycle.viewmodel.core)
             implementation(libs.kotlinx.coroutines.core)
         }
-
-
+        androidUnitTest.dependencies {
+            implementation(libs.test.junit)
+        }
     }
 }
 
