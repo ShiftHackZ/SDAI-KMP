@@ -4,6 +4,7 @@ plugins {
 
 android {
     namespace = "com.shifthackz.aisdv1.presentation.report"
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 kotlin {
@@ -28,6 +29,15 @@ kotlin {
             implementation(project.dependencies.platform(libs.androidx.compose.bom))
             implementation(libs.androidx.compose.ui.tooling.preview)
             implementation(libs.androidx.compose.ui.tooling)
+        }
+
+        androidUnitTest.dependencies {
+            implementation(libs.test.junit)
+            implementation(libs.test.mockk)
+            implementation(libs.test.coroutines)
+            implementation(libs.test.roboelectric)
+            implementation(libs.test.compose.junit)
+            implementation(libs.test.compose.manifest)
         }
     }
 }

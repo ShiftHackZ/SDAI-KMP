@@ -4,6 +4,7 @@ plugins {
 
 android {
     namespace = "com.shifthackz.aisdv1.presentation.benchmark"
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 kotlin {
@@ -36,6 +37,9 @@ kotlin {
             implementation(libs.test.coroutines)
             implementation(libs.test.junit)
             implementation(libs.test.mockk)
+            implementation(libs.test.roboelectric)
+            implementation(libs.test.compose.junit)
+            implementation(libs.test.compose.manifest)
         }
     }
 }

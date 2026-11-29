@@ -1,13 +1,19 @@
 package com.shifthackz.aisdv1.presentation.generation.img2img
 
 import com.shifthackz.aisdv1.core.navigation.RootAppRouter
+import com.shifthackz.aisdv1.core.model.asUiText
+import com.shifthackz.aisdv1.domain.entity.FalAiAcceleration
+import com.shifthackz.aisdv1.domain.entity.FalAiImageSize
 import com.shifthackz.aisdv1.domain.entity.FalAiModel
+import com.shifthackz.aisdv1.domain.entity.OpenAiModel
+import com.shifthackz.aisdv1.domain.entity.OpenAiSize
 import com.shifthackz.aisdv1.domain.entity.ServerSource
 import com.shifthackz.aisdv1.presentation.generation.widget.input.GenerationAspectRatio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -151,6 +157,115 @@ class ImageToImageIntentProcessorTest {
         assertEquals(1f, state.cfgScale, 0f)
         assertEquals(1f, state.denoisingStrength, 0f)
         assertEquals("576" to "768", state.width to state.height)
+    }
+
+    @Test
+    fun `given invalid dimensions and previous feedback, fields are edited and swapped, expected numeric dimensions with stale feedback cleared`() {
+        // Given
+        state = state.copy(
+            widthValidationError = "Width required".asUiText(),
+            heightValidationError = "Height required".asUiText(),
+            error = "Invalid size",
+            message = "Previous result",
+        )
+
+        // When
+        processor.process(ImageToImageIntent.UpdateWidth("768 px"))
+        processor.process(ImageToImageIntent.UpdateHeight("512 px"))
+        processor.process(ImageToImageIntent.SwapDimensions)
+
+        // Then
+        assertEquals("512", state.width)
+        assertEquals("768", state.height)
+        assertNull(state.widthValidationError)
+        assertNull(state.heightValidationError)
+        assertNull(state.error)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given prompt validation feedback with a negative tag selected, prompts are edited, expected corrected text and closed editor`() {
+        // Given
+        state = state.copy(
+            promptValidationError = "Prompt required",
+            error = "Previous error",
+            message = "Previous result",
+        )
+
+        // When
+        processor.process(ImageToImageIntent.UpdatePrompt("a mountain"))
+        processor.process(ImageToImageIntent.UpdateNegativePrompt("glare, noise"))
+        processor.process(
+            ImageToImageIntent.ShowEditTag(
+                "a mountain",
+                "glare, noise",
+                "glare",
+                true
+            )
+        )
+        val editRequest = requireNotNull(state.editTag)
+        processor.process(
+            ImageToImageIntent.ApplyPrompts(
+                "a snowy mountain",
+                "overexposure, noise"
+            )
+        )
+
+        // Then
+        assertEquals("glare", editRequest.tag)
+        assertTrue(editRequest.isNegative)
+        assertEquals("a snowy mountain", state.prompt)
+        assertEquals("overexposure, noise", state.negativePrompt)
+        assertNull(state.editTag)
+        assertNull(state.promptValidationError)
+        assertNull(state.error)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun `given OpenAI output size selected, model changes, expected fallback only when the size is unsupported`() {
+        // Given
+        state =
+            state.copy(openAiModel = OpenAiModel.GPT_IMAGE_2, openAiSize = OpenAiSize.W3840_H2160)
+
+        // When
+        processor.process(ImageToImageIntent.UpdateOpenAiModel(OpenAiModel.GPT_IMAGE_1))
+        val fallback = state.openAiSize
+        processor.process(ImageToImageIntent.UpdateOpenAiSize(OpenAiSize.W1024_H1536))
+        processor.process(ImageToImageIntent.UpdateOpenAiModel(OpenAiModel.GPT_IMAGE_1_MINI))
+
+        // Then
+        assertEquals(OpenAiSize.W1024_H1024, fallback)
+        assertEquals(OpenAiModel.GPT_IMAGE_1_MINI, state.openAiModel)
+        assertEquals(OpenAiSize.W1024_H1536, state.openAiSize)
+    }
+
+    @Test
+    fun `given Fal AI request uses high acceleration, endpoint and output preset change, expected supported acceleration limits and dimensions`() {
+        // Given
+        state = state.copy(
+            mode = ServerSource.FAL_AI,
+            falAiModel = FalAiModel.FLUX_DEV_IMAGE_TO_IMAGE,
+            falAiAcceleration = FalAiAcceleration.HIGH,
+            samplingSteps = 80,
+            cfgScale = 40f,
+        )
+
+        // When
+        processor.process(ImageToImageIntent.UpdateFalAiModel(FalAiModel.FLUX_LORA_IMAGE_TO_IMAGE))
+        val fallback = state.falAiAcceleration
+        processor.process(ImageToImageIntent.UpdateFalAiImageSize(FalAiImageSize.PORTRAIT_4_3))
+        processor.process(ImageToImageIntent.UpdateFalAiAcceleration(FalAiAcceleration.REGULAR))
+        processor.process(ImageToImageIntent.UpdateFalAiSyncMode(true))
+
+        // Then
+        assertEquals(FalAiAcceleration.NONE, fallback)
+        assertEquals(FalAiAcceleration.REGULAR, state.falAiAcceleration)
+        assertEquals(FalAiModel.FLUX_LORA_IMAGE_TO_IMAGE, state.falAiModel)
+        assertEquals("768" to "1024", state.width to state.height)
+        assertEquals(50, state.samplingSteps)
+        assertEquals(35f, state.cfgScale, 0f)
+        assertTrue(state.falAiSyncMode)
     }
 
     private fun unexpectedAction(): Nothing =
