@@ -8,6 +8,7 @@ import com.shifthackz.aisdv1.core.common.links.LinksProvider
 import com.shifthackz.aisdv1.core.common.platform.Platform
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.domain.entity.NetworkUsage
+import com.shifthackz.aisdv1.domain.entity.NetworkTimeout
 import com.shifthackz.aisdv1.domain.entity.ServerSource
 import com.shifthackz.aisdv1.domain.entity.Settings
 import com.shifthackz.aisdv1.domain.preference.PreferenceManager
@@ -32,6 +33,7 @@ import com.shifthackz.aisdv1.domain.entity.mnn.MnnCatalogResult
 import com.shifthackz.aisdv1.domain.usecase.downloadable.GetCachedLocalModelCatalogUseCase
 import com.shifthackz.aisdv1.domain.usecase.downloadable.GetLocalMnnModelsUseCase
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -463,6 +465,105 @@ class SettingsViewModelTest {
 
             // Then
             assertTrue(router.isBlogOpened)
+        }
+
+    @Test
+    fun `given separate timeout preferences, both pickers used, expected each change persisted independently`() =
+        runTest {
+            // Given
+            settings.value = settings.value.copy(
+                generationRequestTimeout = NetworkTimeout.TEN_MINUTES,
+                connectionTimeout = NetworkTimeout.FIVE_MINUTES,
+            )
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(SettingsIntent.PickConnectionTimeout)
+            val connectionPicker = viewModel.state.value.screenModal
+            viewModel.processIntent(SettingsIntent.SetConnectionTimeout(NetworkTimeout.TWO_MINUTES))
+            viewModel.processIntent(SettingsIntent.PickGenerationTimeout)
+            val generationPicker = viewModel.state.value.screenModal
+            viewModel.processIntent(SettingsIntent.SetGenerationTimeout(NetworkTimeout.NO_LIMIT))
+
+            // Then
+            assertEquals(
+                SettingsModal.ConnectionTimeout(NetworkTimeout.FIVE_MINUTES, true),
+                connectionPicker
+            )
+            assertEquals(
+                SettingsModal.GenerationTimeout(NetworkTimeout.TEN_MINUTES),
+                generationPicker
+            )
+            verify(exactly = 1) { preferenceManager.connectionTimeout = NetworkTimeout.TWO_MINUTES }
+            verify(exactly = 1) {
+                preferenceManager.generationRequestTimeout = NetworkTimeout.NO_LIMIT
+            }
+            assertEquals(SettingsModal.None, viewModel.state.value.screenModal)
+        }
+
+    @Test
+    fun `given cached files shown in storage summary, cache removal confirmed, expected summary refreshed`() =
+        runTest {
+            // Given
+            platformActions.appCacheBytes = 8192L
+            coEvery { clearAppCacheUseCase() } coAnswers { platformActions.clearAppCache() }
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            assertEquals(8192L, viewModel.state.value.storageUsageBytes)
+            viewModel.processIntent(SettingsIntent.Action.ClearAppCache.Request)
+            assertEquals(SettingsModal.ClearAppCache, viewModel.state.value.screenModal)
+
+            // When
+            viewModel.processIntent(SettingsIntent.Action.ClearAppCache.Confirm)
+            val workingModal = viewModel.state.value.screenModal
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(SettingsModal.Communicating, workingModal)
+            assertEquals(SettingsModal.None, viewModel.state.value.screenModal)
+            assertEquals(0L, viewModel.state.value.storageUsageBytes)
+            coVerify(exactly = 1) { clearAppCacheUseCase() }
+        }
+
+    @Test
+    fun `given settings model chooser, model selection fails, expected chooser closes with previous model retained`() =
+        runTest {
+            // Given
+            val model = "title_5599"
+            coEvery { selectStableDiffusionModelUseCase(model) } throws IllegalStateException("Model selection failed")
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            val previousModel = viewModel.state.value.sdModelSelected
+            viewModel.processIntent(SettingsIntent.SdModel.OpenChooser)
+
+            // When
+            viewModel.processIntent(SettingsIntent.SdModel.Select(model))
+            val workingModal = viewModel.state.value.screenModal
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(SettingsModal.Communicating, workingModal)
+            assertEquals(SettingsModal.None, viewModel.state.value.screenModal)
+            assertEquals(previousModel, viewModel.state.value.sdModelSelected)
+            coVerify(exactly = 1) { selectStableDiffusionModelUseCase(model) }
+        }
+
+    @Test
+    fun `given notification permission denied, background generation enabled, expected permission prompt without saving toggle`() =
+        runTest {
+            // Given
+            platformActions.notificationPermissionGranted = false
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(SettingsIntent.UpdateFlag.BackgroundGeneration(true))
+            advanceUntilIdle()
+
+            // Then
+            assertTrue(viewModel.state.value.screenModal is SettingsModal.ManualPermission)
+            verify(exactly = 0) { preferenceManager.backgroundGeneration = true }
         }
 
     private fun TestScope.createViewModel(

@@ -18,6 +18,8 @@ val devVersionSuffix = providers.gradleProperty("sdaiDevVersionSuffix")
 android {
     namespace = "com.shifthackz.aisdv1.app"
 
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     buildTypes {
         getByName("release") {
             ndk.debugSymbolLevel = "FULL"
@@ -167,6 +169,18 @@ dependencies {
     testImplementation(libs.test.mockk)
     testImplementation(libs.test.coroutines)
     testImplementation(libs.test.roboelectric)
+    testImplementation(libs.test.compose.junit)
+    testImplementation(project(":core:localization"))
+}
+
+configurations.configureEach {
+    if (name.endsWith("UnitTestRuntimeClasspath")) {
+        resolutionStrategy.dependencySubstitution {
+            // Exercise the real Room stores with the same SQLite version built for the test host.
+            substitute(module("androidx.sqlite:sqlite-bundled"))
+                .using(module("androidx.sqlite:sqlite-bundled-jvm:${libs.versions.sqlite.get()}"))
+        }
+    }
 }
 
 // Reports describe compiler stability/skipping decisions; they do not measure frame performance.

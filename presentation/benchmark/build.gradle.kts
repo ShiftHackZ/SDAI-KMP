@@ -30,6 +30,13 @@ kotlin {
             implementation(libs.androidx.compose.ui.tooling)
             implementation(libs.koin.android)
         }
+
+        androidUnitTest.dependencies {
+            implementation(libs.androidx.lifecycle.viewmodel.core)
+            implementation(libs.test.coroutines)
+            implementation(libs.test.junit)
+            implementation(libs.test.mockk)
+        }
     }
 }
 

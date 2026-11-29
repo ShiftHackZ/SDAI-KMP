@@ -371,6 +371,98 @@ class GalleryDetailViewModelTest {
 
         }
 
+    @Test
+    fun `given gallery item, liking fails to persist, expected optimistic like rolled back with an error`() =
+        runTest(testDispatcher) {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            coEvery { toggleImageLikeUseCase(ITEM_ID) } throws IllegalStateException("Like write failed")
+
+            // When
+            viewModel.processIntent(GalleryDetailIntent.ToggleLike)
+            val optimisticState = viewModel.state.value
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertEquals(true, optimisticState.content?.liked)
+            Assert.assertEquals(false, viewModel.state.value.content?.liked)
+            Assert.assertEquals(false, viewModel.state.value.pagerContents.single().liked)
+            Assert.assertEquals(
+                GalleryDetailDialog.Error("Like write failed"),
+                viewModel.state.value.dialog
+            )
+        }
+
+    @Test
+    fun `given visible gallery item, visibility write fails, expected its visibility restored in detail and pager`() =
+        runTest(testDispatcher) {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            coEvery { toggleImageVisibilityUseCase(ITEM_ID) } throws IllegalStateException("Visibility write failed")
+
+            // When
+            viewModel.processIntent(GalleryDetailIntent.ToggleVisibility)
+            val optimisticState = viewModel.state.value
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertEquals(true, optimisticState.content?.hidden)
+            Assert.assertEquals(false, viewModel.state.value.content?.hidden)
+            Assert.assertEquals(false, viewModel.state.value.pagerContents.single().hidden)
+            Assert.assertEquals(
+                GalleryDetailDialog.Error("Visibility write failed"),
+                viewModel.state.value.dialog
+            )
+        }
+
+    @Test
+    fun `given shared gallery image, platform share fails, expected feedback with current image retained`() =
+        runTest(testDispatcher) {
+            // Given
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+            val content = viewModel.state.value.content
+            coEvery { platformActions.shareImage(any()) } returns GalleryDetailActionResult.Failed("Share failed")
+
+            // When
+            viewModel.processIntent(GalleryDetailIntent.Share.Image)
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) { platformActions.shareImage(mockAiGenerationResult.image) }
+            Assert.assertEquals(content, viewModel.state.value.content)
+            Assert.assertEquals(
+                GalleryDetailDialog.Error("Share failed"),
+                viewModel.state.value.dialog
+            )
+        }
+
+    @Test
+    fun `given first and last gallery items, pager moves past boundaries, expected selection clamped to existing items`() =
+        runTest(testDispatcher) {
+            // Given
+            val nextId = ITEM_ID + 1
+            coEvery { getAllGalleryIdsUseCase() } returns listOf(ITEM_ID, nextId)
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.processIntent(GalleryDetailIntent.NavigatePrevious)
+            advanceUntilIdle()
+            val firstContent = viewModel.state.value.content
+            viewModel.processIntent(GalleryDetailIntent.NavigateNext)
+            advanceUntilIdle()
+            viewModel.processIntent(GalleryDetailIntent.NavigateNext)
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertEquals(ITEM_ID, firstContent?.id)
+            Assert.assertEquals(nextId, viewModel.state.value.content?.id)
+            Assert.assertEquals(1, viewModel.state.value.pagerCurrentIndex)
+        }
+
     private fun TestScope.createViewModel(
         itemId: Long = ITEM_ID,
         pagerBuffer: Int = GALLERY_DETAIL_PAGER_BUFFER,

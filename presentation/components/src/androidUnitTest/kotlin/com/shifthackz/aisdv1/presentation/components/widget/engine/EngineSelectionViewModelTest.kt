@@ -2,6 +2,7 @@
 
 package com.shifthackz.aisdv1.presentation.components.widget.engine
 
+import androidx.lifecycle.ViewModelStore
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.domain.entity.Configuration
 import com.shifthackz.aisdv1.domain.entity.HuggingFaceModel
@@ -27,25 +28,27 @@ import com.shifthackz.aisdv1.presentation.components.mocks.mockSwarmUiModels
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 
-@Ignore("ToDo: Investigate why sometimes tests fail on remote worker due to race-conditions.")
+/**
+ * Verifies catalog visibility and selection through the model picker's production ViewModel.
+ *
+ * @author Dmitriy Moroz
+ */
 class EngineSelectionViewModelTest {
 
+    private val viewModels = ViewModelStore()
     private val testDispatcher = StandardTestDispatcher()
     private val dispatchersProvider = object : DispatchersProvider {
         override val io: CoroutineDispatcher = testDispatcher
@@ -58,7 +61,8 @@ class EngineSelectionViewModelTest {
     private val stubLocalBonsaiModels = MutableStateFlow<List<LocalAiModel>>(emptyList())
     private val stubLocalSdxlModels = MutableStateFlow<List<LocalAiModel>>(emptyList())
     private val stubException = Throwable("Something went wrong.")
-    private val stubPreferenceManager = mockk<PreferenceManager>()
+    private val stubPreferenceManager = mockk<PreferenceManager>(relaxed = true)
+    private val errors = mutableListOf<Throwable>()
     private val stubGetConfigurationUseCase = mockk<GetConfigurationUseCase>()
     private val stubSelectStableDiffusionModelUseCase = mockk<SelectStableDiffusionModelUseCase>()
     private val stubGetStableDiffusionModelsUseCase = mockk<GetStableDiffusionModelsUseCase>()
@@ -95,8 +99,8 @@ class EngineSelectionViewModelTest {
     }
 
     @After
-    fun finalize() {
-        unmockkAll()
+    fun disposeViewModels() {
+        viewModels.clear()
     }
 
     @Test
@@ -122,6 +126,7 @@ class EngineSelectionViewModelTest {
                 selectedLocalAiModelId = "CUSTOM",
                 swarmModels = emptyList(),
                 selectedSwarmModel = "",
+                easyDiffusionSelectionRevision = 0,
             )
             val actual = viewModel.state.value
             // Then
@@ -130,7 +135,7 @@ class EngineSelectionViewModelTest {
         }
 
     @Test
-    fun `given engine selection, initial model queries return empty catalogs, expected model choices and selections are empty`() =
+    fun `given engine selection, initial model queries return empty catalogs, expected empty choices and the default Hugging Face alias`() =
         runTest(testDispatcher) {
             // Given
 
@@ -145,11 +150,12 @@ class EngineSelectionViewModelTest {
                 sdModels = emptyList(),
                 selectedSdModel = "",
                 hfModels = emptyList(),
-                selectedHfModel = "",
+                selectedHfModel = HuggingFaceModel.default.alias,
                 stEngines = emptyList(),
                 selectedStEngine = "",
                 localAiModels = emptyList(),
                 selectedLocalAiModelId = "",
+                easyDiffusionSelectionRevision = 0,
             )
             val actual = viewModel.state.value
             // Then
@@ -173,15 +179,17 @@ class EngineSelectionViewModelTest {
                 sdModels = emptyList(),
                 selectedSdModel = "",
                 hfModels = emptyList(),
-                selectedHfModel = "",
+                selectedHfModel = HuggingFaceModel.default.alias,
                 stEngines = emptyList(),
                 selectedStEngine = "",
                 localAiModels = emptyList(),
                 selectedLocalAiModelId = "",
+                easyDiffusionSelectionRevision = 0,
             )
             val actual = viewModel.state.value
             // Then
             Assert.assertEquals(expected, actual)
+            Assert.assertEquals(listOf(stubException), errors)
 
         }
 
@@ -223,16 +231,12 @@ class EngineSelectionViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            every {
-                stubPreferenceManager::swarmUiModel.set(any())
-            } returns Unit
-
             // When
             viewModel.processIntent(EngineSelectionIntent("151297"))
 
             // Then
             verify {
-                stubPreferenceManager::swarmUiModel.set("151297")
+                stubPreferenceManager.swarmUiModel = "151297"
             }
 
         }
@@ -246,16 +250,12 @@ class EngineSelectionViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            every {
-                stubPreferenceManager::huggingFaceModel.set(any())
-            } returns Unit
-
             // When
             viewModel.processIntent(EngineSelectionIntent(HuggingFaceModel.default.alias))
 
             // Then
             verify {
-                stubPreferenceManager::huggingFaceModel.set(HuggingFaceModel.default.alias)
+                stubPreferenceManager.huggingFaceModel = HuggingFaceModel.default.alias
             }
 
         }
@@ -269,16 +269,12 @@ class EngineSelectionViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            every {
-                stubPreferenceManager::stabilityAiEngineId.set(any())
-            } returns Unit
-
             // When
             viewModel.processIntent(EngineSelectionIntent("st_5598"))
 
             // Then
             verify {
-                stubPreferenceManager::stabilityAiEngineId.set("st_5598")
+                stubPreferenceManager.stabilityAiEngineId = "st_5598"
             }
 
         }
@@ -292,20 +288,23 @@ class EngineSelectionViewModelTest {
             val viewModel = createViewModel()
             advanceUntilIdle()
 
-            every {
-                stubPreferenceManager::localOnnxModelId.set(any())
-            } returns Unit
-
             // When
             viewModel.processIntent(EngineSelectionIntent("llm_5598"))
 
             // Then
             verify {
-                stubPreferenceManager::localOnnxModelId.set("llm_5598")
+                stubPreferenceManager.localOnnxModelId = "llm_5598"
             }
 
         }
 
+    /**
+     * Configures the provider snapshot and catalog results observed when the model picker opens.
+     *
+     * @param testCase Catalog availability to exercise.
+     * @param source Provider selected in persisted configuration.
+     * @author Dmitriy Moroz
+     */
     private fun mockInitialData(
         testCase: DataTestCase,
         source: ServerSource = ServerSource.AUTOMATIC1111,
@@ -400,7 +399,12 @@ class EngineSelectionViewModelTest {
         stubLocalBonsaiModels.value = emptyList()
     }
 
-    private fun TestScope.createViewModel() = EngineSelectionViewModel(
+    /**
+     * Registers the picker with a store so each test cancels its long-lived collectors.
+     *
+     * @author Dmitriy Moroz
+     */
+    private fun createViewModel() = EngineSelectionViewModel(
         fetchEasyDiffusionModelsUseCase = mockk(),
         getEasyDiffusionModelsUseCase = mockk(),
         captureEasyDiffusionConnectionUseCase = mockk(),
@@ -425,7 +429,8 @@ class EngineSelectionViewModelTest {
         fetchAndGetStabilityAiEnginesUseCase = stubFetchAndGetStabilityAiEnginesUseCase,
         getHuggingFaceModelsUseCase = stubFetchHuggingFaceModelsUseCase,
         fetchAndGetSwarmUiModelsUseCase = stubFetchAndGetSwarmUiModelsUseCase,
-    )
+        onError = { errors.add(it) },
+    ).also { viewModels.put("enginePicker", it) }
 
     private enum class DataTestCase {
         Mock,
