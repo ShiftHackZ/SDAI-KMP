@@ -131,6 +131,17 @@
 
     <string name="hint_prompt">Prompt</string>
     <string name="hint_prompt_negative">Negativer Prompt</string>
+    <string name="placeholder_prompt">Gib deinen Prompt ein</string>
+    <string name="placeholder_negative_prompt">Beschreibe, was vermieden werden soll</string>
+    <string name="placeholder_pixels">Pixel</string>
+    <string name="placeholder_seed">Zufälliger Seed</string>
+    <string name="placeholder_number">Wert eingeben</string>
+    <string name="placeholder_folder_path">Ordnerpfad eingeben</string>
+    <string name="placeholder_tag">Tag eingeben</string>
+    <string name="placeholder_report_details">Beschreibe das Problem</string>
+    <string name="placeholder_login">Gib deinen Benutzernamen ein</string>
+    <string name="placeholder_password">Gib dein Passwort ein</string>
+    <string name="placeholder_api_key">Gib deinen API-Schlüssel ein</string>
     <string name="hint_zoom">Zoom: %1$sx</string>
     <string name="hint_sampling_steps">Sampling-Schritte: %1$s</string>
     <string name="hint_batch">Stapel: %1$s</string>

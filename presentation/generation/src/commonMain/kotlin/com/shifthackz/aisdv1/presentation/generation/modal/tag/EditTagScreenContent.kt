@@ -13,10 +13,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,13 +22,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.shifthackz.aisdv1.core.common.math.roundTo
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.presentation.generation.modal.tag.EditTagConstants.EXTRA_MAXIMUM
 import com.shifthackz.aisdv1.presentation.generation.modal.tag.EditTagConstants.EXTRA_MINIMUM
 import com.shifthackz.aisdv1.presentation.generation.modal.tag.EditTagConstants.EXTRA_STEP
 import com.shifthackz.aisdv1.presentation.components.model.ExtraType
 import com.shifthackz.aisdv1.presentation.components.theme.sliderColors
-import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
 import com.shifthackz.aisdv1.presentation.components.widget.input.SliderTextInputField
 import com.shifthackz.aisdv1.presentation.components.widget.input.chip.ChipTextFieldItem
 import com.shifthackz.aisdv1.presentation.components.widget.toolbar.ModalDialogToolbar
@@ -110,7 +109,7 @@ internal fun EditTagScreenContent(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    OutlinedTextField(
+                    PlatformTextField(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 14.dp),
@@ -118,18 +117,14 @@ internal fun EditTagScreenContent(
                         onValueChange = { processIntent(EditTagIntent.UpdateTag(it)) },
                         enabled = state.extraType == null,
                         singleLine = true,
-                        label = {
-                            Text(
-                                Localization.string(
-                                    when (state.extraType) {
-                                        ExtraType.Lora -> "title_lora"
-                                        ExtraType.HyperNet -> "hint_hypernet"
-                                        null -> "hint_tag"
-                                    }
-                                )
-                            )
-                        },
-                        colors = textFieldColors,
+                        label = Localization.string(
+                            when (state.extraType) {
+                                ExtraType.Lora -> "title_lora"
+                                ExtraType.HyperNet -> "hint_hypernet"
+                                null -> "hint_tag"
+                            },
+                        ),
+                        placeholder = Localization.string("placeholder_tag"),
                     )
                     state.currentValue?.let { value ->
                         SliderTextInputField(
@@ -137,6 +132,7 @@ internal fun EditTagScreenContent(
                                 .fillMaxWidth()
                                 .padding(top = 8.dp),
                             value = value,
+                            label = "${Localization.string("hint_value")}: ${value.roundTo(2)}",
                             onValueChange = { processIntent(EditTagIntent.UpdateValue(it)) },
                             valueRange = EXTRA_MINIMUM..EXTRA_MAXIMUM,
                             valueDiff = EXTRA_STEP,

@@ -39,7 +39,10 @@ internal fun Automatic1111Form(
             value = if (state.demoMode) state.demoModeUrl else state.serverUrl,
             onValueChange = { processIntent(ServerSetupIntent.UpdateServerUrl(it)) },
             label = strings.serverUrl,
+            placeholder = "https://your-server.example",
+            keyboardType = KeyboardType.Uri,
             enabled = !state.demoMode,
+            shouldRequestFocus = state.serverUrl.isBlank(),
             error = state.serverUrlValidationError?.message(),
         )
         AuthFields(
@@ -83,6 +86,8 @@ internal fun SwarmUiForm(
             value = state.swarmUiUrl,
             onValueChange = { processIntent(ServerSetupIntent.UpdateSwarmUiUrl(it)) },
             label = strings.serverUrl,
+            placeholder = "https://your-server.example",
+            keyboardType = KeyboardType.Uri,
             error = state.swarmUiUrlValidationError?.message(),
         )
         AuthFields(
@@ -119,6 +124,7 @@ internal fun HordeForm(
             value = state.hordeApiKey,
             onValueChange = { processIntent(ServerSetupIntent.UpdateHordeApiKey(it)) },
             label = strings.apiKey,
+            placeholder = Localization.string("placeholder_api_key"),
             enabled = !state.hordeDefaultApiKey,
             keyboardType = KeyboardType.Password,
             error = state.hordeApiKeyValidationError?.message(),
@@ -168,6 +174,7 @@ internal fun HuggingFaceForm(
             value = state.huggingFaceApiKey,
             onValueChange = { processIntent(ServerSetupIntent.UpdateHuggingFaceApiKey(it)) },
             label = strings.apiKey,
+            placeholder = Localization.string("placeholder_api_key"),
             keyboardType = KeyboardType.Password,
             error = state.huggingFaceApiKeyValidationError?.message(),
         )
@@ -208,6 +215,7 @@ internal fun OpenAiForm(
             value = state.openAiApiKey,
             onValueChange = { processIntent(ServerSetupIntent.UpdateOpenAiApiKey(it)) },
             label = strings.apiKey,
+            placeholder = Localization.string("placeholder_api_key"),
             keyboardType = KeyboardType.Password,
             error = state.openAiApiKeyValidationError?.message(),
         )
@@ -239,6 +247,7 @@ internal fun FalAiForm(
             value = state.falAiApiKey,
             onValueChange = { processIntent(ServerSetupIntent.UpdateFalAiApiKey(it)) },
             label = strings.apiKey,
+            placeholder = Localization.string("placeholder_api_key"),
             keyboardType = KeyboardType.Password,
             error = state.falAiApiKeyValidationError?.message(),
         )
@@ -270,6 +279,7 @@ internal fun ArliAiForm(
             value = state.arliAiApiKey,
             onValueChange = { processIntent(ServerSetupIntent.UpdateArliAiApiKey(it)) },
             label = strings.apiKey,
+            placeholder = Localization.string("placeholder_api_key"),
             keyboardType = KeyboardType.Password,
             error = state.arliAiApiKeyValidationError?.message(),
         )
@@ -301,6 +311,7 @@ internal fun StabilityAiForm(
             value = state.stabilityAiApiKey,
             onValueChange = { processIntent(ServerSetupIntent.UpdateStabilityAiApiKey(it)) },
             label = strings.apiKey,
+            placeholder = Localization.string("placeholder_api_key"),
             keyboardType = KeyboardType.Password,
             error = state.stabilityAiApiKeyValidationError?.message(),
         )

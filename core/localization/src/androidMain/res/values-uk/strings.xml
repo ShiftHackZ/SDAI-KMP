@@ -106,6 +106,17 @@
 
     <string name="hint_prompt">Запит</string>
     <string name="hint_prompt_negative">Негативний запит</string>
+    <string name="placeholder_prompt">Введіть запит</string>
+    <string name="placeholder_negative_prompt">Опишіть, чого слід уникати</string>
+    <string name="placeholder_pixels">Пікселі</string>
+    <string name="placeholder_seed">Випадковий Seed</string>
+    <string name="placeholder_number">Введіть значення</string>
+    <string name="placeholder_folder_path">Введіть шлях до папки</string>
+    <string name="placeholder_tag">Введіть тег</string>
+    <string name="placeholder_report_details">Опишіть проблему</string>
+    <string name="placeholder_login">Введіть ім’я користувача</string>
+    <string name="placeholder_password">Введіть пароль</string>
+    <string name="placeholder_api_key">Введіть ключ API</string>
     <string name="hint_zoom">Масштаб: %1$sx</string>
     <string name="hint_sampling_steps">Етапи вибірки: %1$s</string>
     <string name="hint_batch">Кількість генерацій: %1$s</string>

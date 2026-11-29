@@ -3,10 +3,12 @@ package com.shifthackz.aisdv1.presentation.components.widget.engine
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import com.shifthackz.aisdv1.presentation.components.widget.action.TextActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.shifthackz.aisdv1.core.localization.Localization
+import com.shifthackz.aisdv1.core.model.asUiText
+import com.shifthackz.aisdv1.presentation.components.widget.action.TextActionButton
+import com.shifthackz.aisdv1.presentation.components.widget.input.DropdownTextField
 
 /**
  * Shows the server's full checkpoint identifiers, fixed sampler and an explicit refresh path.
@@ -25,11 +27,15 @@ internal fun EasyDiffusionEngineContent(
 ) {
     Column(modifier) {
         DropdownTextField(
-            label = Localization.string("hint_sd_model"), loading = state.loading,
+            label = Localization.string("hint_sd_model").asUiText(),
+            loading = state.loading,
             value = state.easyDiffusionModels.firstOrNull { it.id == state.selectedEasyDiffusionModel },
             items = state.easyDiffusionModels,
             onItemSelected = { processIntent(EngineSelectionIntent(it.id)) },
-            displayDelegate = { if (it.name == it.id) it.id else "${it.name} (${it.id})" },
+            displayDelegate = {
+                val displayName = if (it.name == it.id) it.id else "${it.name} (${it.id})"
+                displayName.asUiText()
+            },
         )
         Text(
             Localization.string("easy_diffusion_sampler"),

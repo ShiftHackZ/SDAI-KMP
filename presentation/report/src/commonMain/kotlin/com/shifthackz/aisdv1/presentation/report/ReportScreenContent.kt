@@ -34,7 +34,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -47,7 +46,7 @@ import com.shifthackz.aisdv1.domain.entity.ReportReason
 import com.shifthackz.aisdv1.presentation.components.widget.image.SampledBase64Image
 import com.shifthackz.aisdv1.presentation.components.theme.global.persistentBottomBarWindowInsets
 import com.shifthackz.aisdv1.presentation.components.theme.global.persistentTopAppBarWindowInsets
-import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
 import com.shifthackz.aisdv1.presentation.components.widget.scrollbar.verticalScrollbar
 
 /**
@@ -77,6 +76,7 @@ data class ReportScreenContentState(
  * @param submit Submission action text.
  * @param sent Submission-complete message.
  * @param description Caption for the free-text report description.
+ * @param descriptionHint Hint shown in the empty description field.
  * @param backContentDescription Accessible back-navigation label.
  * @param sendContentDescription Accessible submit-action label.
  * @param doneContentDescription Accessible completion-action label.
@@ -95,6 +95,7 @@ data class ReportScreenStrings(
     val submit: String,
     val sent: String,
     val description: String,
+    val descriptionHint: String,
     val backContentDescription: String,
     val sendContentDescription: String,
     val doneContentDescription: String,
@@ -289,16 +290,14 @@ private fun ReportLoadedContent(
                     )
                 }
             }
-            OutlinedTextField(
+            PlatformTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 16.dp),
                 value = state.text,
                 onValueChange = onTextChange,
-                label = {
-                    Text(text = strings.description)
-                },
-                colors = textFieldColors,
+                label = strings.description,
+                placeholder = strings.descriptionHint,
             )
         }
     }

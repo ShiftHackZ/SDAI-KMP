@@ -86,6 +86,17 @@ internal class TextGenerationPreviewParameterProvider :
             isFormExpanded = false
         ),
         TextGenerationPreviewCase(
+            "Editable dimensions",
+            ready.copy(width = "1024", height = "768"),
+            anchor = "base-DIMENSIONS",
+        ),
+        TextGenerationPreviewCase(
+            "Preset dimensions",
+            GenerationPreviewFixtures.text(ServerSource.LOCAL_MICROSOFT_ONNX)
+                .copy(width = "512", height = "448"),
+            anchor = "base-DIMENSIONS",
+        ),
+        TextGenerationPreviewCase(
             "Dimension validation",
             ready.copy(
                 width = "0",

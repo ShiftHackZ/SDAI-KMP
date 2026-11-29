@@ -295,6 +295,7 @@ internal fun LocalCustomModelPathForm(
             value = state.localCustomModelPath,
             onValueChange = { processIntent(ServerSetupIntent.SelectLocalModelPath(it)) },
             label = strings.localPathTitle,
+            placeholder = Localization.string("placeholder_folder_path"),
             error = state.localCustomModelPathValidationError?.message(),
             trailingIcon = {
                 IconButton(

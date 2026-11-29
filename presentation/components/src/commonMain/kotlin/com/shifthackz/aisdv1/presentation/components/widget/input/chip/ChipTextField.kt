@@ -1,46 +1,46 @@
-@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package com.shifthackz.aisdv1.presentation.components.widget.input.chip
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
+import com.shifthackz.aisdv1.presentation.components.widget.input.FieldFrame
 
 /**
  * List mutation requests emitted by the chip field and its optional item controls.
@@ -91,9 +91,10 @@ sealed interface ChipTextFieldEvent<T : Any> {
  * Edits a caller-owned chip list with a trailing text field and separator/IME submission.
  * Backspace on an empty field restores the last chip's text for editing and requests its removal.
  *
- * @param modifier Layout modifiers for the complete outlined chip field.
- * @param label Optional field-caption content.
- * @param trailingIcon Optional action content at the outlined field’s trailing edge.
+ * @param modifier Layout modifiers for the complete chip field.
+ * @param label Optional persistent field caption.
+ * @param placeholder Hint shown when the field has no chips or draft.
+ * @param trailingIcon Optional action content at the trailing edge of the field.
  * @param textStyle Style for the pending unsubmitted text.
  * @param textFieldValueState Mutable pending text and cursor selection retained by the caller.
  * @param chips Current ordered chip values; mutations are reported through events.
@@ -109,7 +110,8 @@ sealed interface ChipTextFieldEvent<T : Any> {
 @Composable
 fun ChipTextField(
     modifier: Modifier = Modifier,
-    label: @Composable (() -> Unit)? = null,
+    label: String = "",
+    placeholder: String? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     textStyle: TextStyle = TextStyle.Default,
     textFieldValueState: MutableState<TextFieldValue> = remember { mutableStateOf(TextFieldValue()) },
@@ -124,6 +126,7 @@ fun ChipTextField(
     ChipTextField(
         modifier = modifier,
         label = label,
+        placeholder = placeholder,
         trailingIcon = trailingIcon,
         textStyle = textStyle,
         textFieldValueState = textFieldValueState,
@@ -143,9 +146,10 @@ fun ChipTextField(
  * Edits a caller-owned chip list with a trailing text field and separator/IME submission.
  * Backspace on an empty field restores the last chip's text for editing and requests its removal.
  *
- * @param modifier Layout modifiers for the complete outlined chip field.
- * @param label Optional field-caption content.
- * @param trailingIcon Optional action content at the outlined field’s trailing edge.
+ * @param modifier Layout modifiers for the complete chip field.
+ * @param label Optional persistent field caption.
+ * @param placeholder Hint shown when the field has no chips or draft.
+ * @param trailingIcon Optional action content at the trailing edge of the field.
  * @param textStyle Style for the pending unsubmitted text.
  * @param textFieldValueState Mutable pending text and cursor selection retained by the caller.
  * @param chips Current ordered chip values; mutations are reported through events.
@@ -163,7 +167,8 @@ fun ChipTextField(
 @Composable
 fun <T : Any> ChipTextField(
     modifier: Modifier = Modifier,
-    label: @Composable (() -> Unit)? = null,
+    label: String = "",
+    placeholder: String? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     textStyle: TextStyle = TextStyle.Default,
     textFieldValueState: MutableState<TextFieldValue> = remember { mutableStateOf(TextFieldValue()) },
@@ -180,134 +185,136 @@ fun <T : Any> ChipTextField(
     val focusRequester = remember { FocusRequester() }
     val interactionSource = remember { MutableInteractionSource() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val shape = RoundedCornerShape(4.dp)
+    val isFocused by interactionSource.collectIsFocusedAsState()
 
-    Box(
-        modifier = modifier
-            .background(Color.Unspecified, shape)
-            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = { focusRequester.requestFocus() },
-            )
+    FieldFrame(
+        label = label,
+        modifier = modifier,
+        isActive = isFocused,
+        trailingIcon = trailingIcon,
     ) {
-        TextFieldDefaults.DecorationBox(
-            label = label,
-            trailingIcon = trailingIcon,
-            value = textFieldValueState.value.text + if (chips.isNotEmpty()) " " else "",
-            innerTextField = {
-                FlowRow(
-                    modifier = Modifier.drawWithContent { drawContent() },
-                    horizontalArrangement = horizontalArrangement,
-                    verticalArrangement = verticalArrangement,
-                    maxItemsInEachRow = maxItemsInEachRow,
-                ) {
-                    chips.forEachIndexed { index, item ->
-                        key(index) {
-                            chipContent(index, item)
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            // This minimum width that TextField can have
-                            // if remaining space in same row is smaller it's moved to next line
-                            .widthIn(min = 80.dp)
-                            // TextField can grow as big as Composable width
-                            .weight(1f),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        BasicTextField(
-                            modifier = Modifier
-                                .focusRequester(focusRequester)
-                                .onKeyEvent {
-                                    if (it.key == Key.Backspace
-                                        && chips.isNotEmpty()
-                                        && textFieldValueState.value.text.isEmpty()
-                                    ) {
-                                        val index = chips.size - 1
-                                        val item = chips[index]
-                                        val textString = chipItemToTextMapper(item)
-                                        textFieldValueState.value = TextFieldValue(
-                                            text = textString,
-                                            selection = TextRange(textString.length)
-                                        )
-                                        chipEventListener(ChipTextFieldEvent.Remove(index))
-                                        true
-                                    } else {
-                                        it.key == Key.Backspace
-                                    }
-                                },
-                            interactionSource = interactionSource,
-                            value = textFieldValueState.value,
-                            textStyle = textStyle,
-                            singleLine = true,
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            onValueChange = { value ->
-                                if (value.text.split(chipSeparatorChar).size > 2) {
-                                    val diff = value.text.differenceFrom(
-                                        textFieldValueState.value.text,
-                                    )
-                                    val newTags = diff.split(chipSeparatorChar)
-                                        .map { it.trim() }
-                                        .filter { it.isNotEmpty() }
-                                    if (newTags.isNotEmpty()) {
-                                        chipEventListener(
-                                            ChipTextFieldEvent.AddBatch(
-                                                newTags.map { chipTextToItemMapper(it) }
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    if (textFieldValueState.value.text.isNotEmpty()
-                                        && value.text.lastOrNull() == chipSeparatorChar
-                                    ) {
-                                        chipEventListener(
-                                            ChipTextFieldEvent.Add(
-                                                item = chipTextToItemMapper(
-                                                    value.text.trim().replace(
-                                                        chipSeparatorChar.toString(), ""
-                                                    )
-                                                )
-                                            )
-                                        )
-                                        textFieldValueState.value = TextFieldValue("")
-                                    } else if (value.text.lastOrNull() != chipSeparatorChar) {
-                                        textFieldValueState.value = value
-                                    }
-                                }
-                            },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    if (textFieldValueState.value.text.isNotEmpty()) {
-                                        chipEventListener(
-                                            ChipTextFieldEvent.Add(
-                                                item = chipTextToItemMapper(
-                                                    textFieldValueState.value.text.trim().replace(
-                                                        chipSeparatorChar.toString(), ""
-                                                    )
-                                                )
-                                            )
-                                        )
-                                        textFieldValueState.value = TextFieldValue("")
-
-                                    }
-                                    focusRequester.freeFocus()
-                                    keyboardController?.hide()
-                                }
-                            ),
-                        )
-                    }
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = { focusRequester.requestFocus() },
+                )
+                .padding(vertical = 8.dp),
+            horizontalArrangement = horizontalArrangement,
+            verticalArrangement = verticalArrangement,
+            maxItemsInEachRow = maxItemsInEachRow,
+        ) {
+            chips.forEachIndexed { index, item ->
+                key(index) {
+                    chipContent(index, item)
                 }
-            },
-            enabled = true,
-            singleLine = false,
-            visualTransformation = VisualTransformation.None,
-            interactionSource = interactionSource,
-            colors = textFieldColors,
-        )
+            }
+
+            Box(
+                modifier = Modifier
+                    // This minimum width that TextField can have
+                    // if remaining space in same row is smaller it's moved to next line
+                    .widthIn(min = 80.dp)
+                    // TextField can grow as big as Composable width
+                    .weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (chips.isEmpty() && textFieldValueState.value.text.isEmpty() && !placeholder.isNullOrEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        style = textStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .semantics { if (label.isNotEmpty()) contentDescription = label }
+                        .onKeyEvent {
+                            if (it.key == Key.Backspace
+                                && chips.isNotEmpty()
+                                && textFieldValueState.value.text.isEmpty()
+                            ) {
+                                val index = chips.size - 1
+                                val item = chips[index]
+                                val textString = chipItemToTextMapper(item)
+                                textFieldValueState.value = TextFieldValue(
+                                    text = textString,
+                                    selection = TextRange(textString.length)
+                                )
+                                chipEventListener(ChipTextFieldEvent.Remove(index))
+                                true
+                            } else {
+                                it.key == Key.Backspace
+                            }
+                        },
+                    interactionSource = interactionSource,
+                    value = textFieldValueState.value,
+                    textStyle = textStyle,
+                    singleLine = true,
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    onValueChange = { value ->
+                        if (value.text.split(chipSeparatorChar).size > 2) {
+                            val diff = value.text.differenceFrom(
+                                textFieldValueState.value.text,
+                            )
+                            val newTags = diff.split(chipSeparatorChar)
+                                .map { it.trim() }
+                                .filter { it.isNotEmpty() }
+                            if (newTags.isNotEmpty()) {
+                                chipEventListener(
+                                    ChipTextFieldEvent.AddBatch(
+                                        newTags.map { chipTextToItemMapper(it) }
+                                    )
+                                )
+                            }
+                        } else {
+                            if (textFieldValueState.value.text.isNotEmpty()
+                                && value.text.lastOrNull() == chipSeparatorChar
+                            ) {
+                                chipEventListener(
+                                    ChipTextFieldEvent.Add(
+                                        item = chipTextToItemMapper(
+                                            value.text.trim().replace(
+                                                chipSeparatorChar.toString(), ""
+                                            )
+                                        )
+                                    )
+                                )
+                                textFieldValueState.value = TextFieldValue("")
+                            } else if (value.text.lastOrNull() != chipSeparatorChar) {
+                                textFieldValueState.value = value
+                            }
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (textFieldValueState.value.text.isNotEmpty()) {
+                                chipEventListener(
+                                    ChipTextFieldEvent.Add(
+                                        item = chipTextToItemMapper(
+                                            textFieldValueState.value.text.trim().replace(
+                                                chipSeparatorChar.toString(), ""
+                                            )
+                                        )
+                                    )
+                                )
+                                textFieldValueState.value = TextFieldValue("")
+
+                            }
+                            focusRequester.freeFocus()
+                            keyboardController?.hide()
+                        }
+                    ),
+                )
+            }
+        }
     }
 }
 

@@ -4,9 +4,9 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
@@ -15,13 +15,13 @@ import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.presentation.components.preview.ComponentPreviewCase
 import com.shifthackz.aisdv1.presentation.components.preview.ComponentPreviewProvider
 import com.shifthackz.aisdv1.presentation.components.preview.ComponentPreviewTheme
-import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformOutlinedTextField
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformReadOnlyTextField
 import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformSlider
 import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformSwitch
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
 import com.shifthackz.aisdv1.presentation.components.widget.input.SearchField
 import com.shifthackz.aisdv1.presentation.components.widget.input.SliderTextInputContent
 import com.shifthackz.aisdv1.presentation.components.widget.input.SliderTextInputField
-import androidx.compose.ui.Modifier
 
 /**
  * Text fields, searches, switch combinations and numeric sliders including typed draft validation.
@@ -30,88 +30,72 @@ import androidx.compose.ui.Modifier
  */
 internal class InputPreviewProvider : ComponentPreviewProvider(
     listOf(
-        ComponentPreviewCase("PlatformOutlinedTextField · Empty") {
-            PlatformOutlinedTextField(
+        ComponentPreviewCase("PlatformTextField · Empty") {
+            PlatformTextField(
                 value = "",
                 onValueChange = {},
-                label = "Value",
-                containerColor = MaterialTheme.colorScheme.surface,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                enabled = true,
-                error = null
+                label = "Prompt",
+                placeholder = "Type your prompt",
             )
         },
-        ComponentPreviewCase("PlatformOutlinedTextField · Filled") {
-            PlatformOutlinedTextField(
+        ComponentPreviewCase("PlatformTextField · Filled") {
+            PlatformTextField(
                 value = "A misty mountain lake",
                 onValueChange = {},
                 label = "Value",
-                containerColor = MaterialTheme.colorScheme.surface,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                enabled = true,
-                error = null
             )
         },
-        ComponentPreviewCase("PlatformOutlinedTextField · Disabled") {
-            PlatformOutlinedTextField(
+        ComponentPreviewCase("PlatformTextField · Server URL hint") {
+            PlatformTextField(
+                value = "",
+                onValueChange = {},
+                label = "Server URL",
+                placeholder = "https://your-server.example",
+                keyboardType = KeyboardType.Uri,
+                singleLine = true,
+            )
+        },
+        ComponentPreviewCase("PlatformReadOnlyTextField · Output width") {
+            PlatformReadOnlyTextField(value = "3072", label = "Width")
+        },
+        ComponentPreviewCase("PlatformTextField · Disabled") {
+            PlatformTextField(
                 value = "Unavailable",
                 onValueChange = {},
                 label = "Value",
-                containerColor = MaterialTheme.colorScheme.surface,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 enabled = false,
-                error = null
             )
         },
-        ComponentPreviewCase("PlatformOutlinedTextField · Error") {
-            PlatformOutlinedTextField(
+        ComponentPreviewCase("PlatformTextField · Error") {
+            PlatformTextField(
                 value = "bad endpoint",
                 onValueChange = {},
                 label = "Value",
-                containerColor = MaterialTheme.colorScheme.surface,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                enabled = true,
                 error = "Enter a valid address"
             )
         },
-        ComponentPreviewCase("PlatformOutlinedTextField · Multiline") {
-            PlatformOutlinedTextField(
+        ComponentPreviewCase("PlatformTextField · Multiline") {
+            PlatformTextField(
                 value = "First line\nSecond line\nThird line",
                 onValueChange = {},
                 label = "Value",
-                containerColor = MaterialTheme.colorScheme.surface,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                enabled = true,
-                error = null
             )
         },
-        ComponentPreviewCase("PlatformOutlinedTextField · Long value") {
-            PlatformOutlinedTextField(
+        ComponentPreviewCase("PlatformTextField · Long value") {
+            PlatformTextField(
                 value = "A long value that must remain legible in a narrow text field",
                 onValueChange = {},
                 label = "Value",
-                containerColor = MaterialTheme.colorScheme.surface,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                enabled = true,
-                error = null
             )
         },
         ComponentPreviewCase("Password") {
-            PlatformOutlinedTextField(
+            PlatformTextField(
                 value = "secret",
                 onValueChange = {},
                 label = "Password",
-                containerColor = MaterialTheme.colorScheme.surface,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardType = KeyboardType.Password
+                keyboardType = KeyboardType.Password,
+                singleLine = true,
             )
         },
         ComponentPreviewCase("SearchField · Empty") {
@@ -154,6 +138,16 @@ internal class InputPreviewProvider : ComponentPreviewProvider(
         ComponentPreviewCase("PlatformSlider · Discrete") {
             PlatformSlider(value = 0.5f, onValueChange = {}, steps = 3)
         },
+        ComponentPreviewCase("SliderTextInputField · Sampling steps") {
+            SliderTextInputField(
+                value = 25f,
+                label = "Sampling steps: 25",
+                onValueChange = {},
+                valueRange = 1f..100f,
+                fractionDigits = 0,
+                steps = 98,
+            )
+        },
         ComponentPreviewCase("SliderTextInputField · Float") {
             SliderTextInputField(value = 0.5f, onValueChange = {})
         },
@@ -169,6 +163,7 @@ internal class InputPreviewProvider : ComponentPreviewProvider(
         ComponentPreviewCase("Numeric draft · Apply valid draft") {
             SliderTextInputContent(
                 value = 0.5f,
+                label = "Guidance scale: 0.5",
                 text = "0.75",
                 isNotApplied = true,
                 isValid = true,
@@ -179,6 +174,7 @@ internal class InputPreviewProvider : ComponentPreviewProvider(
         ComponentPreviewCase("Numeric draft · Invalid text") {
             SliderTextInputContent(
                 value = 0.5f,
+                label = "Guidance scale: 0.5",
                 text = "abc",
                 isNotApplied = true,
                 isValid = false,
@@ -189,6 +185,7 @@ internal class InputPreviewProvider : ComponentPreviewProvider(
         ComponentPreviewCase("Numeric draft · Out of range") {
             SliderTextInputContent(
                 value = 0.5f,
+                label = "Guidance scale: 0.5",
                 text = "2.0",
                 isNotApplied = true,
                 isValid = false,
@@ -199,6 +196,7 @@ internal class InputPreviewProvider : ComponentPreviewProvider(
         ComponentPreviewCase("Numeric draft · Empty draft") {
             SliderTextInputContent(
                 value = 0.5f,
+                label = "Guidance scale: 0.5",
                 text = "",
                 isNotApplied = true,
                 isValid = false,

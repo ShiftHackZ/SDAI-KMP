@@ -1,13 +1,9 @@
 package com.shifthackz.aisdv1.presentation.generation.widget.input
 
-import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformOutlinedTextField
-
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.core.model.asString
 import com.shifthackz.aisdv1.domain.entity.ServerSource
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
 
 /**
  * Displays the compatible provider's editable model or the fixed OAuth model label.
@@ -37,11 +34,12 @@ internal fun OpenAiCompatibleModelInput(
         "gpt-image-2",
         modifier = modifier,
     )
-    else PlatformOutlinedTextField(
+    else PlatformTextField(
         modifier = modifier.fillMaxWidth().padding(top = 8.dp),
         value = state.openAiCompatibleModel,
         onValueChange = { onEvent(GenerationInputFormEvent.UpdateOpenAiCompatibleModel(it)) },
         label = Localization.string("open_ai_compatible_model"),
+        placeholder = "gpt-image-1",
         containerColor = MaterialTheme.colorScheme.surfaceVariant,
         textColor = MaterialTheme.colorScheme.onSurface,
         hintColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -68,24 +66,24 @@ internal fun OpenAiCompatibleDimensionsInput(
     Row(
         modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
-        OutlinedTextField(
+        PlatformTextField(
             modifier = Modifier.weight(1f).padding(end = 4.dp),
             value = state.width,
             onValueChange = { onEvent(GenerationInputFormEvent.UpdateWidth(it)) },
-            label = { Text(Localization.string("width")) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            isError = state.widthValidationError != null,
-            supportingText = { state.widthValidationError?.let { Text(it.asString()) } },
+            label = Localization.string("width"),
+            placeholder = Localization.string("placeholder_pixels"),
+            keyboardType = KeyboardType.Number,
+            error = state.widthValidationError?.asString(),
             singleLine = true,
         )
-        OutlinedTextField(
+        PlatformTextField(
             modifier = Modifier.weight(1f).padding(start = 4.dp),
             value = state.height,
             onValueChange = { onEvent(GenerationInputFormEvent.UpdateHeight(it)) },
-            label = { Text(Localization.string("height")) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            isError = state.heightValidationError != null,
-            supportingText = { state.heightValidationError?.let { Text(it.asString()) } },
+            label = Localization.string("height"),
+            placeholder = Localization.string("placeholder_pixels"),
+            keyboardType = KeyboardType.Number,
+            error = state.heightValidationError?.asString(),
             singleLine = true,
         )
     }

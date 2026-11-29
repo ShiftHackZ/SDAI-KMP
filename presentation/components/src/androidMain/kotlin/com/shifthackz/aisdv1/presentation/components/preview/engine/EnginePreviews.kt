@@ -6,21 +6,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
+import com.shifthackz.aisdv1.core.model.asUiText
 import com.shifthackz.aisdv1.domain.entity.EasyDiffusionModel
 import com.shifthackz.aisdv1.domain.entity.LocalAiModel
+import com.shifthackz.aisdv1.domain.entity.ServerSource
 import com.shifthackz.aisdv1.presentation.components.preview.ComponentPreviewCase
 import com.shifthackz.aisdv1.presentation.components.preview.ComponentPreviewProvider
 import com.shifthackz.aisdv1.presentation.components.preview.ComponentPreviewTheme
 import com.shifthackz.aisdv1.presentation.components.widget.engine.EasyDiffusionEngineContent
 import com.shifthackz.aisdv1.presentation.components.widget.engine.EngineSelectionContent
 import com.shifthackz.aisdv1.presentation.components.widget.engine.EngineSelectionState
-import androidx.compose.ui.Modifier
-import com.shifthackz.aisdv1.domain.entity.ServerSource
-
-import com.shifthackz.aisdv1.presentation.components.widget.engine.DropdownTextField as EngineDropdown
+import com.shifthackz.aisdv1.presentation.components.widget.input.DropdownTextField
 
 /**
  * All model-picker provider branches with loading, empty, selected and Easy Diffusion retry feedback.
@@ -224,15 +224,15 @@ internal class EnginePreviewProvider : ComponentPreviewProvider(
                 ), processIntent = {})
         },
         ComponentPreviewCase("Engine dropdown · Expanded") {
-            EngineDropdown(
-                label = "Model",
+            DropdownTextField(
+                label = "Model".asUiText(),
                 value = "Sample model",
                 items = listOf("Sample model", "Another model"),
                 isInitiallyExpanded = true
             )
         },
         ComponentPreviewCase("Engine dropdown · Loading") {
-            EngineDropdown(label = "Model", value = "", loading = true)
+            DropdownTextField(label = "Model".asUiText(), value = "", loading = true)
         },
     ),
 )

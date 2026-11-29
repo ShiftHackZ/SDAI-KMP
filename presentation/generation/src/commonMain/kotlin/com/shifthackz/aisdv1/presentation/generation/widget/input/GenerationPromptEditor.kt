@@ -15,7 +15,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.core.model.asUiText
-import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformOutlinedTextField
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
 import com.shifthackz.aisdv1.presentation.components.widget.input.chip.ChipTextFieldWithItem
 
 /**
@@ -48,6 +48,9 @@ internal fun GenerationPromptEditor(
     modifier: Modifier = Modifier,
 ) {
     val labelKey = if (isNegative) "hint_prompt_negative" else "hint_prompt"
+    val placeholder = Localization.string(
+        if (isNegative) "placeholder_negative_prompt" else "placeholder_prompt",
+    )
     val onPromptChange: (String) -> Unit = { value ->
         onEvent(
             if (isNegative) GenerationInputFormEvent.UpdateNegativePrompt(value)
@@ -75,6 +78,7 @@ internal fun GenerationPromptEditor(
             modifier = modifier.fillMaxWidth().padding(top = 8.dp),
             textFieldValueState = chipTextFieldState,
             label = Localization.string(labelKey).asUiText(),
+            placeholder = placeholder,
             list = keywords,
             trailingIcon = clearAction,
             onItemClick = { _, tag ->
@@ -82,12 +86,13 @@ internal fun GenerationPromptEditor(
             },
         ) { event -> onPromptChange(processTaggedPrompt(keywords, event)) }
     } else {
-        PlatformOutlinedTextField(
+        PlatformTextField(
             modifier = modifier.fillMaxWidth().padding(top = 8.dp),
             value = value,
             onValueChange = onPromptChange,
             trailingIcon = clearAction,
             label = Localization.string(labelKey),
+            placeholder = placeholder,
             containerColor = textFieldContainerColor,
             textColor = MaterialTheme.colorScheme.onSurface,
             hintColor = MaterialTheme.colorScheme.onSurfaceVariant,

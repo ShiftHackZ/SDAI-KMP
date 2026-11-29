@@ -36,7 +36,7 @@ import com.shifthackz.aisdv1.presentation.components.widget.toolbar.PlatformTopA
 import com.shifthackz.aisdv1.presentation.components.widget.toolbar.ToolbarBackButton
 import com.shifthackz.aisdv1.presentation.components.widget.toolbar.platformToolbarTitleStyle
 import com.shifthackz.aisdv1.presentation.components.theme.global.persistentTopAppBarWindowInsets
-import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformOutlinedTextField
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
 import com.shifthackz.aisdv1.presentation.components.widget.item.SettingsList
 import com.shifthackz.aisdv1.presentation.components.widget.item.SettingsListDefaults
 import com.shifthackz.aisdv1.presentation.components.widget.dialog.ProgressDialog
@@ -117,11 +117,12 @@ internal fun CivitaiContent(
                         )
                     }
                     item {
-                        PlatformOutlinedTextField(
+                        PlatformTextField(
                             value = key,
                             onValueChange = { key = it },
                             modifier = itemModifier,
                             label = Localization.string("civitai_api_key"),
+                            placeholder = Localization.string("placeholder_api_key"),
                             containerColor = MaterialTheme.colorScheme.background,
                             textColor = MaterialTheme.colorScheme.onSurface,
                             hintColor = MaterialTheme.colorScheme.onSurfaceVariant,

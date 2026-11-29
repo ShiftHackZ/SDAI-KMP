@@ -122,6 +122,17 @@
     <!-- 提示信息 -->
     <string name="hint_prompt">提示文本</string>
     <string name="hint_prompt_negative">负面提示文本</string>
+    <string name="placeholder_prompt">输入提示词</string>
+    <string name="placeholder_negative_prompt">描述你想避免的内容</string>
+    <string name="placeholder_pixels">像素</string>
+    <string name="placeholder_seed">随机种子</string>
+    <string name="placeholder_number">输入数值</string>
+    <string name="placeholder_folder_path">输入文件夹路径</string>
+    <string name="placeholder_tag">输入标签</string>
+    <string name="placeholder_report_details">描述问题</string>
+    <string name="placeholder_login">输入用户名</string>
+    <string name="placeholder_password">输入密码</string>
+    <string name="placeholder_api_key">输入 API 密钥</string>
     <string name="hint_zoom">缩放: %1$sx</string>
     <string name="hint_sampling_steps">采样步数: %1$s</string>
     <string name="hint_batch">批量: %1$s</string>

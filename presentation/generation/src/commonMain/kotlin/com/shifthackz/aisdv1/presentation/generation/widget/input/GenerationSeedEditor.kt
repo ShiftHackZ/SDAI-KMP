@@ -3,14 +3,11 @@ package com.shifthackz.aisdv1.presentation.generation.widget.input
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -18,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.core.model.UiText
 import com.shifthackz.aisdv1.core.model.asString
-import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
 import com.shifthackz.aisdv1.presentation.generation.widget.input.GenerationInputFormConstants.RANDOM_SEED_BOUND_EXCLUSIVE
 import kotlin.random.Random
 
@@ -42,14 +39,15 @@ internal fun GenerationSeedEditor(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedTextField(
+    PlatformTextField(
         modifier = modifier.fillMaxWidth().padding(top = 8.dp),
         value = value,
         onValueChange = onValueChange,
-        label = { Text(Localization.string(labelKey)) },
-        isError = validationError != null,
-        supportingText = validationError?.let { error -> { Text(error.asString()) } },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        label = Localization.string(labelKey),
+        placeholder = Localization.string("placeholder_seed"),
+        error = validationError?.asString(),
+        keyboardType = KeyboardType.Number,
+        singleLine = true,
         trailingIcon = {
             Row {
                 if (value.isNotEmpty()) {
@@ -70,6 +68,5 @@ internal fun GenerationSeedEditor(
                 }
             }
         },
-        colors = textFieldColors,
     )
 }

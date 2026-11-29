@@ -1,14 +1,9 @@
 package com.shifthackz.aisdv1.presentation.generation.widget.input
 
-import com.shifthackz.aisdv1.presentation.components.widget.input.SliderTextInputField
-
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.presentation.components.theme.sliderColors
+import com.shifthackz.aisdv1.presentation.components.widget.input.SliderTextInputField
 
 /**
  * Renders all numeric advanced parameters through one structural call site. Compatible recycled
@@ -24,12 +19,9 @@ internal fun GenerationNumericEditor(
     parameters: GenerationNumericFieldParameters,
     onValueChange: (Float) -> Unit,
 ) {
-    Text(
-        modifier = Modifier.padding(top = 8.dp),
-        text = Localization.string(parameters.labelKey, parameters.labelValue),
-    )
     SliderTextInputField(
         value = parameters.value,
+        label = Localization.string(parameters.labelKey, parameters.labelValue),
         valueRange = parameters.minimum..parameters.maximum,
         valueDiff = parameters.valueDiff,
         fractionDigits = parameters.fractionDigits,

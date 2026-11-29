@@ -41,6 +41,14 @@ internal class DropdownPreviewProvider : ComponentPreviewProvider(
         ComponentPreviewCase("DropdownTextField · Loading") {
             DropdownTextField(label = "Sampler".asUiText(), value = "Euler", loading = true)
         },
+        ComponentPreviewCase("DropdownTextField · Disabled") {
+            DropdownTextField(
+                label = "SD Model".asUiText(),
+                value = "Default model",
+                items = listOf("Default model", "Another model"),
+                isEnabled = false,
+            )
+        },
         ComponentPreviewCase("DropdownTextField · Long label") {
             DropdownTextField(
                 label = "Sampler".asUiText(),

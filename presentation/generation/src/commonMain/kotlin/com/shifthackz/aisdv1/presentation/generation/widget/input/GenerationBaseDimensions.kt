@@ -1,12 +1,9 @@
 package com.shifthackz.aisdv1.presentation.generation.widget.input
 
-import com.shifthackz.aisdv1.presentation.components.widget.input.DropdownTextField
-
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
@@ -14,6 +11,7 @@ import com.shifthackz.aisdv1.core.model.asUiText
 import com.shifthackz.aisdv1.domain.entity.FalAiImageSize
 import com.shifthackz.aisdv1.domain.entity.OpenAiSize
 import com.shifthackz.aisdv1.domain.entity.ServerSource
+import com.shifthackz.aisdv1.presentation.components.widget.input.DropdownTextField
 
 /**
  * Displays the existing provider-specific dimension controls as one horizontal lazy item.
@@ -35,7 +33,6 @@ internal fun GenerationBaseDimensions(
 ) {
     Row(
         modifier = modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         val localModifier = Modifier.weight(1f)
 

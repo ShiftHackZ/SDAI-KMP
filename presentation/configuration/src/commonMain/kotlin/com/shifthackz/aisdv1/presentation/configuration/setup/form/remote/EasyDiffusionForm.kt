@@ -36,6 +36,7 @@ internal fun EasyDiffusionForm(
             value = state.easyDiffusionUrl,
             onValueChange = { processIntent(ServerSetupIntent.UpdateEasyDiffusionUrl(it)) },
             label = strings.serverUrl,
+            placeholder = "https://your-server.example",
             keyboardType = KeyboardType.Uri,
             error = state.easyDiffusionUrlValidationError?.message(),
         )

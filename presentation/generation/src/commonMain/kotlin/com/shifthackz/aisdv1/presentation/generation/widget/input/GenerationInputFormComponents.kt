@@ -1,27 +1,23 @@
 package com.shifthackz.aisdv1.presentation.generation.widget.input
 
-import com.shifthackz.aisdv1.presentation.components.widget.input.SliderTextInputField
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import com.shifthackz.aisdv1.presentation.components.widget.help.ContextualHelpCircleIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
@@ -29,11 +25,13 @@ import com.shifthackz.aisdv1.core.model.UiText
 import com.shifthackz.aisdv1.core.model.asString
 import com.shifthackz.aisdv1.domain.entity.ServerSource
 import com.shifthackz.aisdv1.presentation.components.theme.sliderColors
-import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
+import com.shifthackz.aisdv1.presentation.components.widget.help.ContextualHelpCircleIconButton
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformTextField
+import com.shifthackz.aisdv1.presentation.components.widget.input.SliderTextInputField
+import com.shifthackz.aisdv1.presentation.components.widget.input.chip.ChipTextFieldEvent
 import com.shifthackz.aisdv1.presentation.generation.widget.input.GenerationInputFormConstants.BATCH_RANGE_FAL_AI_MAX
 import com.shifthackz.aisdv1.presentation.generation.widget.input.GenerationInputFormConstants.BATCH_RANGE_MAX
 import com.shifthackz.aisdv1.presentation.generation.widget.input.GenerationInputFormConstants.BATCH_RANGE_MIN
-import com.shifthackz.aisdv1.presentation.components.widget.input.chip.ChipTextFieldEvent
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -58,12 +56,9 @@ internal fun GenerationBatchComponent(
         BATCH_RANGE_MAX
     }
     val batchCount = requestedBatchCount.coerceIn(BATCH_RANGE_MIN, maxBatchCount)
-    Text(
-        modifier = Modifier.padding(top = 8.dp),
-        text = Localization.string("hint_batch", "$batchCount"),
-    )
     SliderTextInputField(
         value = batchCount * 1f,
+        label = Localization.string("hint_batch", "$batchCount"),
         valueRange = (BATCH_RANGE_MIN * 1f)..(maxBatchCount * 1f),
         valueDiff = 1f,
         fractionDigits = 0,
@@ -76,7 +71,7 @@ internal fun GenerationBatchComponent(
 }
 
 /**
- * Edits numeric dimensions and exposes swap/aspect-ratio actions with per-field validation.
+ * Edits numeric dimensions with up to four digits, per-field validation and swap or ratio actions.
  *
  * @param modifier Layout modifiers applied to each width/height text field.
  * @param width Raw width text retained during editing.
@@ -97,49 +92,31 @@ internal fun RowScope.GenerationSizeTextFieldsComponent(
     onEvent: (GenerationInputFormEvent) -> Unit,
 ) {
     var isRatioMenuExpanded by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    PlatformTextField(
         modifier = modifier.padding(end = 4.dp),
         value = width,
-        onValueChange = { value ->
-            if (value.length <= 4) {
-                onEvent(GenerationInputFormEvent.UpdateWidth(value.filter { it.isDigit() }))
-            }
-        },
-        isError = widthValidationError != null,
-        supportingText = {
-            widthValidationError?.let {
-                Text(
-                    it.asString(),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        },
-        label = { Text(Localization.string("width")) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        colors = textFieldColors,
+        onValueChange = { onEvent(GenerationInputFormEvent.UpdateWidth(it)) },
+        filterInput = { if (it.length <= 4) it.filter(Char::isDigit) else width },
+        error = widthValidationError?.asString(),
+        label = Localization.string("width"),
+        placeholder = Localization.string("placeholder_pixels"),
+        keyboardType = KeyboardType.Number,
+        singleLine = true,
     )
-    OutlinedTextField(
+    PlatformTextField(
         modifier = modifier.padding(horizontal = 4.dp),
         value = height,
-        onValueChange = { value ->
-            if (value.length <= 4) {
-                onEvent(GenerationInputFormEvent.UpdateHeight(value.filter { it.isDigit() }))
-            }
-        },
-        isError = heightValidationError != null,
-        supportingText = {
-            heightValidationError?.let {
-                Text(
-                    it.asString(),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        },
-        label = { Text(Localization.string("height")) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        colors = textFieldColors,
+        onValueChange = { onEvent(GenerationInputFormEvent.UpdateHeight(it)) },
+        filterInput = { if (it.length <= 4) it.filter(Char::isDigit) else height },
+        error = heightValidationError?.asString(),
+        label = Localization.string("height"),
+        placeholder = Localization.string("placeholder_pixels"),
+        keyboardType = KeyboardType.Number,
+        singleLine = true,
     )
-    Row(modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)) {
+    val captionLineHeight = MaterialTheme.typography.labelMedium.lineHeight
+    val actionTopPadding = with(LocalDensity.current) { captionLineHeight.toDp() } + 4.dp
+    Row(modifier = Modifier.padding(start = 4.dp, top = actionTopPadding)) {
         ContextualHelpCircleIconButton(
             title = Localization.string("action_swap_dimensions"),
             message = Localization.string("help_swap_dimensions"),

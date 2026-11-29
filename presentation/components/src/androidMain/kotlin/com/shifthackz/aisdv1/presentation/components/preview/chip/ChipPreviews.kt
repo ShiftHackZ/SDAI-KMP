@@ -76,6 +76,7 @@ internal class ChipPreviewProvider : ComponentPreviewProvider(
             ChipTextFieldWithItem(
                 textFieldValueState = remember { mutableStateOf(TextFieldValue("")) },
                 label = "Prompt".asUiText(),
+                placeholder = "Type your prompt",
                 list = emptyList(),
                 onEvent = {})
         },
@@ -83,6 +84,7 @@ internal class ChipPreviewProvider : ComponentPreviewProvider(
             ChipTextFieldWithItem(
                 textFieldValueState = remember { mutableStateOf(TextFieldValue("")) },
                 label = "Prompt".asUiText(),
+                placeholder = "Type your prompt",
                 list = listOf("mountain", "lake", "soft light"),
                 onEvent = {})
         },
@@ -90,6 +92,7 @@ internal class ChipPreviewProvider : ComponentPreviewProvider(
             ChipTextFieldWithItem(
                 textFieldValueState = remember { mutableStateOf(TextFieldValue("golden hour")) },
                 label = "Prompt".asUiText(),
+                placeholder = "Type your prompt",
                 list = listOf("mountain"),
                 onEvent = {})
         },
@@ -97,6 +100,7 @@ internal class ChipPreviewProvider : ComponentPreviewProvider(
             ChipTextFieldWithItem(
                 textFieldValueState = remember { mutableStateOf(TextFieldValue("")) },
                 label = "Prompt".asUiText(),
+                placeholder = "Type your prompt",
                 list = listOf(
                     "mountain landscape",
                     "cinematic light",

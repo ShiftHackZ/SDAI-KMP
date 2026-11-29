@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.shifthackz.aisdv1.core.common.math.roundTo
+import com.shifthackz.aisdv1.core.localization.Localization
 
 /**
  * Displays a bounded numeric editor and slider. The float editor saves its draft by the owning
@@ -21,6 +22,7 @@ import com.shifthackz.aisdv1.core.common.math.roundTo
  * @param value Current applied numeric parameter supplied by the owning screen.
  * @param onValueChange Receives a clamped, rounded value from the slider, step buttons or Apply action.
  * @param modifier Layout and styling applied to the editor and slider container.
+ * @param label Localized caption above the editor, including the applied value when supplied by the caller.
  * @param valueRange Inclusive bounds used to clamp edited and slider values.
  * @param valueDiff Amount added or subtracted by the step buttons.
  * @param fractionDigits Decimal precision used for displayed and applied parameter values.
@@ -34,6 +36,7 @@ fun SliderTextInputField(
     value: Double,
     onValueChange: (Double) -> Unit,
     modifier: Modifier = Modifier,
+    label: String = Localization.string("hint_value"),
     valueRange: ClosedFloatingPointRange<Double> = 0.0..1.0,
     valueDiff: Double = 1.0,
     fractionDigits: Int = 2,
@@ -43,6 +46,7 @@ fun SliderTextInputField(
     value = value.toFloat(),
     onValueChange = { onValueChange(it.toDouble()) },
     modifier = modifier,
+    label = label,
     valueRange = (valueRange.start.toFloat())..(valueRange.endInclusive.toFloat()),
     valueDiff = valueDiff.toFloat(),
     fractionDigits = fractionDigits,
@@ -59,6 +63,7 @@ fun SliderTextInputField(
  * @param value Current applied numeric parameter supplied by the owning screen.
  * @param onValueChange Receives a clamped, rounded value from the slider, step buttons or Apply action.
  * @param modifier Layout and styling applied to the editor and slider container.
+ * @param label Localized caption above the editor, including the applied value when supplied by the caller.
  * @param valueRange Inclusive bounds used to clamp edited and slider values.
  * @param valueDiff Amount added or subtracted by the step buttons.
  * @param fractionDigits Decimal precision used for displayed and applied parameter values.
@@ -72,6 +77,7 @@ fun SliderTextInputField(
     value: Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    label: String = Localization.string("hint_value"),
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     valueDiff: Float = 1f,
     fractionDigits: Int = 2,
@@ -105,6 +111,7 @@ fun SliderTextInputField(
     }
     SliderTextInputContent(
         value = value,
+        label = label,
         text = text,
         isNotApplied = isNotApplied,
         isValid = isValid,

@@ -82,6 +82,7 @@ internal fun reportScreenStrings() = ReportScreenStrings(
     submit = Localization.string("report_submit"),
     sent = Localization.string("report_sent"),
     description = Localization.string("report_description"),
+    descriptionHint = Localization.string("placeholder_report_details"),
     backContentDescription = Localization.string("action_back"),
     sendContentDescription = Localization.string("action_send"),
     doneContentDescription = Localization.string("action_done"),

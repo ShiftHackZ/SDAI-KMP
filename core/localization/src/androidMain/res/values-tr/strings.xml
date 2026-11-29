@@ -106,6 +106,17 @@
 
     <string name="hint_prompt">İstem (prompt)</string>
     <string name="hint_prompt_negative">Negatif istem</string>
+    <string name="placeholder_prompt">İsteminizi yazın</string>
+    <string name="placeholder_negative_prompt">Nelerden kaçınılacağını açıklayın</string>
+    <string name="placeholder_pixels">Piksel</string>
+    <string name="placeholder_seed">Rastgele tohum</string>
+    <string name="placeholder_number">Bir değer girin</string>
+    <string name="placeholder_folder_path">Klasör yolunu girin</string>
+    <string name="placeholder_tag">Etiket girin</string>
+    <string name="placeholder_report_details">Sorunu açıklayın</string>
+    <string name="placeholder_login">Kullanıcı adınızı girin</string>
+    <string name="placeholder_password">Parolanızı girin</string>
+    <string name="placeholder_api_key">API anahtarınızı girin</string>
     <string name="hint_zoom">Yakınlaştırma: %1$sx</string>
     <string name="hint_sampling_steps">Örnekleme Adım Sayısı: %1$s</string>
     <string name="hint_batch">Grup: %1$s</string>

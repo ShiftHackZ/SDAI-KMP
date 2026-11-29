@@ -5,7 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -209,7 +209,7 @@ class GenerationSeedFieldTest(
         if (isVariationSeed) fixture.state.subSeed else fixture.state.seed
 
     private fun seedField(): SemanticsNodeInteraction = compose.onNode(
-        hasSetTextAction() and hasText(Localization.string(if (isVariationSeed) "hint_sub_seed" else "hint_seed")),
+        hasSetTextAction() and hasContentDescription(Localization.string(if (isVariationSeed) "hint_sub_seed" else "hint_seed")),
     )
 
     /**

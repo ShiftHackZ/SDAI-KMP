@@ -11,13 +11,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +28,6 @@ import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.core.model.UiText
 import com.shifthackz.aisdv1.core.model.asString
 import com.shifthackz.aisdv1.core.model.asUiText
-import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
 
 /**
  * Displays a multi-choice menu with removable chips for the caller-owned selection.
@@ -42,7 +39,6 @@ import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
  * @param availableItems All selectable choices.
  * @param onSelectionChanged Receives the full proposed selection after a menu toggle or chip removal.
  * @param displayDelegate Converts each choice to a localized field/menu/chip label.
- *
  * @param isInitiallyExpanded Initial menu visibility; later changes are owned by user interaction.
  * @author Dmitriy Moroz
  */
@@ -56,7 +52,7 @@ fun <T : Any> MultiSelectDropdownField(
     displayDelegate: (T) -> UiText = { t -> t.toString().asUiText() },
     isInitiallyExpanded: Boolean = false,
 ) {
-    var expanded by remember { mutableStateOf(isInitiallyExpanded) }
+    var isExpanded by remember { mutableStateOf(isInitiallyExpanded) }
     val selectedText = selectedItems
         .map { displayDelegate(it).asString() }
         .let { labels ->
@@ -68,25 +64,18 @@ fun <T : Any> MultiSelectDropdownField(
 
     Column(modifier = modifier) {
         ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = !expanded },
+            expanded = isExpanded,
+            onExpandedChange = { isExpanded = it },
         ) {
-            OutlinedTextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            DropdownFieldAnchor(
+                label = label.asString(),
                 value = selectedText,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(label.asString()) },
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-                },
-                colors = textFieldColors,
+                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                isExpanded = isExpanded,
             )
             ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
+                expanded = isExpanded,
+                onDismissRequest = { isExpanded = false },
                 containerColor = MaterialTheme.colorScheme.background,
             ) {
                 availableItems.forEach { item ->

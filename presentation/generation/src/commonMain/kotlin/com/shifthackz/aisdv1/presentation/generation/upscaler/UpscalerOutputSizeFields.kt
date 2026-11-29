@@ -3,14 +3,12 @@ package com.shifthackz.aisdv1.presentation.generation.upscaler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.UpscalerImageSize
-import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
+import com.shifthackz.aisdv1.presentation.components.widget.input.PlatformReadOnlyTextField
 
 /**
  * Shows predicted output dimensions as selectable read-only fields without opening a keyboard.
@@ -22,15 +20,15 @@ import com.shifthackz.aisdv1.presentation.components.theme.textFieldColors
 @Composable
 internal fun UpscalerOutputSizeFields(size: UpscalerImageSize?, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
-            value = size?.width?.toString() ?: "—", onValueChange = {},
-            readOnly = true, singleLine = true, modifier = Modifier.weight(1f),
-            label = { Text(Localization.string("width")) }, colors = textFieldColors,
+        PlatformReadOnlyTextField(
+            value = size?.width?.toString() ?: "—",
+            label = Localization.string("width"),
+            modifier = Modifier.weight(1f),
         )
-        OutlinedTextField(
-            value = size?.height?.toString() ?: "—", onValueChange = {},
-            readOnly = true, singleLine = true, modifier = Modifier.weight(1f),
-            label = { Text(Localization.string("height")) }, colors = textFieldColors,
+        PlatformReadOnlyTextField(
+            value = size?.height?.toString() ?: "—",
+            label = Localization.string("height"),
+            modifier = Modifier.weight(1f),
         )
     }
 }

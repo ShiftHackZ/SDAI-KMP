@@ -7,14 +7,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -43,21 +47,30 @@ class SliderTextInputFieldTest {
     /**
      * Renders the production editor with an owner that accepts applied values.
      *
+     * @param fractionDigits Number of decimals shown by the numeric editor.
+     * @param steps Number of intermediate stops in the slider.
      * @author Dmitriy Moroz
      */
-    private fun render() {
+    private fun render(fractionDigits: Int = 2, steps: Int = 0) {
         Localization.setLanguageCode("en")
         compose.setContent {
             MaterialTheme {
-                val focus = LocalFocusManager.current; Column {
-                SliderTextInputField(
-                    value,
-                    { value = it; applied.add(it) },
-                    valueRange = 1f..10f,
-                    fractionDigits = 2
-                )
-                TextButton(onClick = { focus.clearFocus() }) { Text("Other control") }
-            }
+                val focus = LocalFocusManager.current
+                Column {
+                    SliderTextInputField(
+                        value = value,
+                        modifier = Modifier.testTag("sampling-steps-editor"),
+                        label = "Sampling steps: ${value.toInt()}",
+                        onValueChange = {
+                            value = it
+                            applied.add(it)
+                        },
+                        valueRange = 1f..10f,
+                        fractionDigits = fractionDigits,
+                        steps = steps,
+                    )
+                    TextButton(onClick = { focus.clearFocus() }) { Text("Other control") }
+                }
             }
         }
     }
@@ -72,6 +85,22 @@ class SliderTextInputFieldTest {
         assertEquals(emptyList<Float>(), applied)
         compose.onNodeWithText(Localization.string("apply")).assertExists()
         assertEquals(2f, value)
+    }
+
+    @Test
+    fun `given numeric editor, a valid draft reveals Apply, expected its button reaches the trailing edge`() {
+        // Given
+        render()
+
+        // When
+        compose.onNode(hasSetTextAction()).performTextReplacement("4.25")
+
+        // Then
+        val fieldEdge =
+            compose.onNodeWithTag("sampling-steps-editor").getUnclippedBoundsInRoot().right
+        val applyEdge =
+            compose.onNodeWithText(Localization.string("apply")).getUnclippedBoundsInRoot().right
+        assertEquals(fieldEdge, applyEdge)
     }
 
     @Test
@@ -165,6 +194,25 @@ class SliderTextInputFieldTest {
         // Then
         assertEquals(listOf(5f), applied)
         compose.onNode(hasSetTextAction()).assertTextContains("5.0")
+        compose.onNodeWithText(Localization.string("apply")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `given sampling steps editor, slider selects a discrete stop, expected whole steps with no draft pending`() {
+        // Given
+        render(fractionDigits = 0, steps = 8)
+        compose.onNodeWithText("Sampling steps: 2").assertExists()
+
+        // When
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(6f) }
+
+        // Then
+        assertEquals(listOf(6f), applied)
+        compose.onNode(hasSetTextAction()).assertTextContains("6")
+        compose.onNodeWithText("Sampling steps: 6").assertExists()
+        compose.onNodeWithText("Sampling steps: 2").assertDoesNotExist()
+        compose.onNodeWithText(Localization.string("hint_value")).assertDoesNotExist()
         compose.onNodeWithText(Localization.string("apply")).assertDoesNotExist()
     }
 
