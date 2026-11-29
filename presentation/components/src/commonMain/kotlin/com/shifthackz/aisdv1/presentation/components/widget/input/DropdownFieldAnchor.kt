@@ -29,6 +29,7 @@ import com.shifthackz.aisdv1.core.extensions.shimmer
  * @param isExpanded Whether the associated menu is visible.
  * @param isEnabled Whether the menu can be opened.
  * @param isLoading Whether choices are loading and the anchor displays a shimmer.
+ * @param labelContent Optional renderer for the visible caption, with the field's active color when expanded.
  * @author Dmitriy Moroz
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,6 +41,7 @@ internal fun DropdownFieldAnchor(
     isExpanded: Boolean = false,
     isEnabled: Boolean = true,
     isLoading: Boolean = false,
+    labelContent: @Composable ((String) -> Unit)? = null,
 ) {
     FieldFrame(
         label = label,
@@ -49,6 +51,7 @@ internal fun DropdownFieldAnchor(
         },
         isEnabled = isEnabled,
         isActive = isExpanded,
+        labelContent = labelContent,
         trailingIcon = if (isLoading) null else {
             { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isExpanded) }
         },

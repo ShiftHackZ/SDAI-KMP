@@ -186,6 +186,7 @@ internal fun HuggingFaceForm(
             value = state.huggingFaceModel,
             items = state.huggingFaceModels,
             onItemSelected = { processIntent(ServerSetupIntent.UpdateHuggingFaceModel(it)) },
+            labelContent = { SetupFieldLabel(it) },
         )
         SetupHelpItem(
             modifier = Modifier

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
  * @param shouldRequestFocus Whether to request editing focus when the field first becomes enabled.
  * @param filterInput Normalizes or rejects proposed edits before they reach the caller.
  * @param trailingContentPadding Space between a trailing action and the field edge.
+ * @param labelContent Optional renderer for the visible caption, with the field's focus or error color when active.
  * @param trailingIcon Optional visual indicator or action beside the editor.
  * @author Dmitriy Moroz
  */
@@ -62,6 +63,7 @@ fun PlatformTextField(
     shouldRequestFocus: Boolean = false,
     filterInput: ((String) -> String)? = null,
     trailingContentPadding: Dp = 8.dp,
+    labelContent: @Composable ((String) -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -77,6 +79,7 @@ fun PlatformTextField(
         isActive = isFocused,
         errorMessage = error,
         trailingContentPadding = trailingContentPadding,
+        labelContent = labelContent,
         trailingIcon = trailingIcon,
     ) {
         PlatformFieldEditor(

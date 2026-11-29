@@ -29,8 +29,9 @@ import com.shifthackz.aisdv1.core.model.asUiText
  * @param items Available choices in display order.
  * @param onItemSelected Receives a newly selected value different from the current selection.
  * @param displayDelegate Converts each choice to its localized display label.
- * @param isEnabled Whether the field and menu accept input.
  * @param isInitiallyExpanded Initial menu visibility; later changes are owned by user interaction.
+ * @param isEnabled Whether the field and menu accept input.
+ * @param labelContent Optional renderer for the visible caption, with the field's active color when expanded.
  * @author Dmitriy Moroz
  */
 @Composable
@@ -44,6 +45,7 @@ fun <T : Any> DropdownTextField(
     displayDelegate: (T) -> UiText = { t -> t.toString().asUiText() },
     isInitiallyExpanded: Boolean = false,
     isEnabled: Boolean = true,
+    labelContent: @Composable ((String) -> Unit)? = null,
 ) {
     var isExpanded by remember { mutableStateOf(isInitiallyExpanded) }
     val canExpand = isEnabled && !loading
@@ -63,6 +65,7 @@ fun <T : Any> DropdownTextField(
             isExpanded = isMenuVisible,
             isEnabled = canExpand,
             isLoading = loading,
+            labelContent = labelContent,
         )
         ExposedDropdownMenu(
             expanded = isMenuVisible,

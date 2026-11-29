@@ -73,10 +73,9 @@ internal fun AuthFields(
         AuthorizationStorageRecovery(state = state, processIntent = processIntent)
         return
     }
-    Text(
+    SetupFieldLabel(
         modifier = Modifier.padding(top = 4.dp),
         text = strings.authTitle,
-        style = MaterialTheme.typography.labelLarge,
     )
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -143,6 +142,25 @@ internal fun AuthFields(
 }
 
 /**
+ * Gives setup captions and the authorization heading the same left alignment and typography.
+ *
+ * @param text Localized caption or heading.
+ * @param modifier Spacing supplied by the surrounding form.
+ * @author Dmitriy Moroz
+ */
+@Composable
+internal fun SetupFieldLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelLarge,
+    )
+}
+
+/**
  * Renders a single-line setup field with a caption, optional inline hint and validation feedback.
  *
  * @param value Current form text.
@@ -188,6 +206,7 @@ internal fun SetupTextField(
         shouldRequestFocus = shouldRequestFocus,
         keyboardType = keyboardType,
         visualTransformation = visualTransformation,
+        labelContent = { SetupFieldLabel(it) },
         trailingIcon = trailingIcon,
         singleLine = true,
     )

@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +36,8 @@ import com.shifthackz.aisdv1.presentation.components.widget.surface.PlatformSurf
  * @param isActive Whether the editor has focus or its menu is open.
  * @param errorMessage Optional validation message announced with the field.
  * @param trailingContentPadding Space between a trailing action and the field edge.
+ * @param labelContent Optional renderer for a nonempty caption. It inherits the surrounding
+ * content color until the field supplies a focus or error color.
  * @param trailingIcon Optional trailing indicator or action.
  * @param content Input or selected value occupying the space before the trailing icon.
  * @author Dmitriy Moroz
@@ -48,6 +52,7 @@ internal fun FieldFrame(
     isActive: Boolean = false,
     errorMessage: String? = null,
     trailingContentPadding: Dp = 8.dp,
+    labelContent: @Composable ((String) -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -66,12 +71,20 @@ internal fun FieldFrame(
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (label.isNotEmpty()) {
-            Text(
-                text = label,
-                modifier = Modifier.padding(horizontal = 14.dp),
-                color = captionColor,
-                style = MaterialTheme.typography.labelMedium,
-            )
+            if (labelContent == null) {
+                Text(
+                    text = label,
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = captionColor,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            } else {
+                CompositionLocalProvider(
+                    LocalContentColor provides (stateColor ?: LocalContentColor.current)
+                ) {
+                    labelContent(label)
+                }
+            }
         }
         val errorSemantics = if (errorMessage != null) {
             Modifier.semantics { error(errorMessage) }
