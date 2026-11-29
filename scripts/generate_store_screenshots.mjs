@@ -310,6 +310,14 @@ function rawFileFor(rawDir, slide, index) {
   );
 }
 
+function screenshotSlides(deck, profile) {
+  return deck.slides
+    .map((slide, index) => ({ slide, index }))
+    .filter(
+      ({ slide }) => !profile.slides || profile.slides.includes(slide.id),
+    );
+}
+
 function screenshotStemFor(rawDir, slide, index) {
   const file = rawFileFor(rawDir, slide, index);
   return path.relative(root, file).replace(/\.png$/i, "");
@@ -327,7 +335,25 @@ function sourceForSlide(rawDir, slide, index) {
   return { file, size: pngSize(file) };
 }
 
-function prepareAndroid({ args, packageName, locale }) {
+function waitForFoldableDisplay(deviceArgs, { width, height }) {
+  const expected = `${width}x${height}`;
+  let actual;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const output = execFileSync("adb", [...deviceArgs, "shell", "wm", "size"], {
+      encoding: "utf8",
+    });
+    actual = [...output.matchAll(/(?:Physical|Override) size: (\d+x\d+)/g)].at(
+      -1,
+    )?.[1];
+    if (actual === expected) return;
+    run("adb", [...deviceArgs, "shell", "sleep", "0.5"]);
+  }
+  throw new Error(
+    `Active foldable display is ${actual ?? "unknown"}, expected ${expected}. Check the emulator hardware profile and posture support.`,
+  );
+}
+
+function prepareAndroid({ args, packageName, locale, profile }) {
   requireCommand(
     "adb",
     "Install Android platform tools or make sure adb is in PATH.",
@@ -340,7 +366,22 @@ function prepareAndroid({ args, packageName, locale }) {
     args["keep-state"] !== true;
   const tag = localeTags[locale].android;
 
+  if (profile.foldable) {
+    run("adb", [
+      ...deviceArgs,
+      "shell",
+      "settings",
+      "put",
+      "system",
+      "fold_lock_behavior_setting",
+      "stay_awake_on_fold_key",
+    ]);
+    run("adb", [...deviceArgs, "emu", profile.foldable.posture]);
+    run("adb", [...deviceArgs, "shell", "input", "keyevent", "KEYCODE_WAKEUP"]);
+    run("adb", [...deviceArgs, "shell", "wm", "dismiss-keyguard"]);
+  }
   run("adb", [...deviceArgs, "shell", "wm", "user-rotation", "lock", "0"]);
+  if (profile.foldable) waitForFoldableDisplay(deviceArgs, profile.foldable);
 
   tryRun("adb", [...deviceArgs, "shell", "input", "keyevent", "KEYCODE_BACK"]);
   tryRun("adb", [...deviceArgs, "shell", "input", "keyevent", "KEYCODE_BACK"]);
@@ -648,7 +689,7 @@ function lookAndFeelFlow(l, rawDir) {
   ];
 }
 
-function appearanceFlow(l, rawDir) {
+function appearanceFlow(l, rawDir, shouldSaveLightVariant = true) {
   return [
     "- scrollUntilVisible:",
     "    element:",
@@ -657,12 +698,20 @@ function appearanceFlow(l, rawDir) {
     "    centerElement: true",
     "    timeout: 45000",
     ...waitDone(),
-    ...takeNamed(rawDir, "settings-light"),
+    ...(shouldSaveLightVariant ? takeNamed(rawDir, "settings-light") : []),
     ...takeNamed(rawDir, "05-settings"),
   ];
 }
 
-function buildMaestroFlow({ deck, platform, locale, appId, rawDir, args }) {
+function buildMaestroFlow({
+  deck,
+  platform,
+  locale,
+  appId,
+  rawDir,
+  args,
+  profile,
+}) {
   const l = labels(deck, locale);
   const localeDeck = deck.locales[locale];
   const prepareMode = args.prepare || "demo";
@@ -672,8 +721,12 @@ function buildMaestroFlow({ deck, platform, locale, appId, rawDir, args }) {
     args["keep-state"] !== true;
   const shouldClearStateOnLaunch = platform === "android" ? false : shouldReset;
   const slidesById = new Map(
-    deck.slides.map((slide, index) => [slide.id, { slide, index }]),
+    screenshotSlides(deck, profile).map((entry) => [entry.slide.id, entry]),
   );
+  const takeSlide = (id) => {
+    const entry = slidesById.get(id);
+    return entry ? take(rawDir, entry.slide, entry.index) : [];
+  };
   if (args.section === "appearance") {
     return (
       [
@@ -685,7 +738,7 @@ function buildMaestroFlow({ deck, platform, locale, appId, rawDir, args }) {
         ...setupDemoFlow(deck, locale, prepareMode),
         ...tap(l.settings),
         ...waitVisible(l.settings),
-        ...appearanceFlow(l, rawDir),
+        ...appearanceFlow(l, rawDir, !profile.foldable),
       ].join("\n") + "\n"
     );
   }
@@ -697,51 +750,60 @@ function buildMaestroFlow({ deck, platform, locale, appId, rawDir, args }) {
     "    stopApp: true",
     ...setupDemoFlow(deck, locale, prepareMode),
     ...fillPromptFlow(localeDeck, l, prepareMode),
-    ...take(
-      rawDir,
-      slidesById.get("controls").slide,
-      slidesById.get("controls").index,
-    ),
-    ...tap(l.generate),
-    ...waitVisible(l.close, 90000),
-    ...waitDone(9000),
-    ...take(
-      rawDir,
-      slidesById.get("create").slide,
-      slidesById.get("create").index,
-    ),
-    ...tap(l.close),
-    ...waitDone(3000),
-    ...extraGenerationsFlow(l, galleryTargetImageCount - 1),
-    ...tap(l.gallery),
-    ...waitVisible(l.gallery, 20000),
-    ...waitDone(12000),
-    ...take(
-      rawDir,
-      slidesById.get("gallery").slide,
-      slidesById.get("gallery").index,
-    ),
-    ...tapPoint("72%,30%"),
-    ...waitVisible(l.galleryDetails, 30000),
-    ...waitDone(9000),
-    ...tap(l.galleryInfo),
-    ...waitDone(),
-    ...take(rawDir, slidesById.get("open").slide, slidesById.get("open").index),
-    ...tap(l.back),
-    ...waitVisible(l.gallery, 20000),
-    ...waitDone(),
-    ...tap(l.settings),
-    ...waitVisible(l.settings, 20000),
-    ...tap(l.configuration),
-    ...waitVisible(l.setProvider, 20000),
-    ...waitDone(2000),
-    ...take(
-      rawDir,
-      slidesById.get("providers").slide,
-      slidesById.get("providers").index,
-    ),
-    ...lookAndFeelFlow(l, rawDir),
+    ...takeSlide("controls"),
   ];
+
+  const hasGallery = slidesById.has("gallery") || slidesById.has("open");
+  const hasSettings = slidesById.has("settings");
+  const hasProviders = slidesById.has("providers");
+  if (slidesById.has("create")) {
+    output.push(
+      ...tap(l.generate),
+      ...waitVisible(l.close, 90000),
+      ...waitDone(9000),
+      ...takeSlide("create"),
+      ...tap(l.close),
+      ...waitDone(3000),
+    );
+  }
+  if (hasGallery) {
+    const generationCount =
+      galleryTargetImageCount - Number(slidesById.has("create"));
+    output.push(
+      ...extraGenerationsFlow(l, generationCount),
+      ...tap(l.gallery),
+      ...waitVisible(l.gallery, 20000),
+      ...waitDone(12000),
+      ...takeSlide("gallery"),
+      ...tapPoint("72%,30%"),
+      ...waitVisible(l.galleryDetails, 30000),
+      ...waitDone(9000),
+      ...tap(l.galleryInfo),
+      ...waitDone(),
+      ...takeSlide("open"),
+      ...tap(l.back),
+      ...waitVisible(l.gallery, 20000),
+      ...waitDone(),
+    );
+  }
+  if (hasSettings || hasProviders) {
+    output.push(...tap(l.settings), ...waitVisible(l.settings, 20000));
+  }
+  if (hasProviders) {
+    output.push(
+      ...tap(l.configuration),
+      ...waitVisible(l.setProvider, 20000),
+      ...waitDone(2000),
+      ...takeSlide("providers"),
+    );
+  }
+  if (hasSettings) {
+    output.push(
+      ...(hasProviders
+        ? lookAndFeelFlow(l, rawDir)
+        : appearanceFlow(l, rawDir, false)),
+    );
+  }
 
   if (platform === "ios") {
     output.splice(3, 0, "    permissions:", "      photos: allow");
@@ -755,6 +817,20 @@ function capture(args) {
   const platform = args.platform || deck.defaultPlatform || "android";
   const locale = canonicalLocale(args.locale || deck.defaultLocale);
   const profile = captureProfile(platform, args["form-factor"]);
+  if (profile.foldable && !args.device && !args["dry-run"]) {
+    throw new Error(
+      "Android foldable capture requires an explicit --device serial",
+    );
+  }
+  if (
+    args.section === "appearance" &&
+    profile.slides &&
+    !profile.slides.includes("settings")
+  ) {
+    throw new Error(
+      `${profile.key} has no Settings screenshot; use foldable-square for --section appearance`,
+    );
+  }
   const rawDir = rawDirFor(platform, locale, args);
   mkdirp(rawDir);
 
@@ -781,7 +857,7 @@ function capture(args) {
   );
   fs.writeFileSync(
     flowFile,
-    buildMaestroFlow({ deck, platform, locale, appId, rawDir, args }),
+    buildMaestroFlow({ deck, platform, locale, appId, rawDir, args, profile }),
   );
 
   if (args["dry-run"]) {
@@ -832,7 +908,7 @@ function capture(args) {
   );
 
   if (platform === "android") {
-    prepareAndroid({ args, packageName: appId, locale });
+    prepareAndroid({ args, packageName: appId, locale, profile });
   } else {
     prepareIos({ args, bundleId: appId });
   }
@@ -844,13 +920,19 @@ function capture(args) {
   maestroArgs.push(flowFile);
   run("maestro", maestroArgs);
 
-  deck.slides.forEach((slide, index) => {
+  const slides = screenshotSlides(deck, profile).filter(
+    ({ slide }) =>
+      !profile.foldable ||
+      args.section !== "appearance" ||
+      slide.id === "settings",
+  );
+  slides.forEach(({ slide, index }) => {
     validateCapture(profile, pngSize(rawFileFor(rawDir, slide, index)));
   });
 
   console.log(
     `Captured ${
-      deck.slides.length
+      slides.length
     } raw ${platform} screenshots into ${path.relative(root, rawDir)}`,
   );
 }
@@ -997,16 +1079,16 @@ function renderStoreSvg({ deck, platform, locale, slide, source, spec }) {
   `;
 }
 
-function renderTabletSvg({ source, spec, id }) {
-  const width = spec.width * 0.94;
-  const size = framedSize(source.size, width, "tablet", spec.profile);
+function renderFramedSvg({ source, spec, id, kind }) {
+  const width = spec.width * (spec.profile === "foldable-outer" ? 0.9 : 0.94);
+  const size = framedSize(source.size, width, kind, spec.profile);
   const fit = Math.min(1, (spec.height * 0.95) / size.height);
   const deviceWidth = width * fit;
   const deviceHeight = size.height * fit;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${spec.width}" height="${spec.height}" viewBox="0 0 ${spec.width} ${spec.height}">
     ${defs(id, { background: ["#161921", "#161921", "#161921"], ink: "#fff", accent: "#fff" })}
     <rect width="100%" height="100%" fill="#161921"/>
-    ${phoneFrame({ id, platform: "android", profile: spec.profile, source, x: (spec.width - deviceWidth) / 2, y: (spec.height - deviceHeight) / 2, width: deviceWidth, kind: "tablet" })}
+    ${phoneFrame({ id, platform: spec.platform, profile: spec.profile, source, x: (spec.width - deviceWidth) / 2, y: (spec.height - deviceHeight) / 2, width: deviceWidth, kind })}
   </svg>`;
 }
 
@@ -1243,15 +1325,16 @@ function render(args) {
       });
       const outDir = spec.dir(locale, platform);
       mkdirp(outDir);
-      deck.slides.forEach((slide, index) => {
+      screenshotSlides(deck, profile).forEach(({ slide, index }) => {
         const source = sourceForSlide(rawDir, slide, index);
         validateCapture(profile, source.size);
         const svg =
-          spec.type === "tablet"
-            ? renderTabletSvg({
+          spec.type === "framed"
+            ? renderFramedSvg({
                 source,
                 spec,
                 id: `${target}-${locale}-${slide.id}`,
+                kind: profile.kind,
               })
             : spec.type === "site"
               ? renderSiteSvg({
@@ -1271,6 +1354,11 @@ function render(args) {
                 });
         const outFile = path.join(outDir, spec.file(slide, index));
         renderSvg(svg, outFile);
+        if (profile.foldable && fs.statSync(outFile).size > 8_000_000) {
+          throw new Error(
+            `${path.relative(root, outFile)} exceeds Google Play's 8 MB limit`,
+          );
+        }
         const size = pngSize(outFile);
         if (size.width !== spec.width || size.height !== spec.height) {
           throw new Error(
@@ -1337,20 +1425,29 @@ function plan(args) {
   const deck = readDeck();
   const platform = args.platform || deck.defaultPlatform || "android";
   const locale = canonicalLocale(args.locale || deck.defaultLocale);
+  const profile = captureProfile(platform, args["form-factor"]);
   const rawDir = rawDirFor(platform, locale, args);
 
   console.log(`Platform: ${platform}`);
   console.log(`Locale: ${locale}`);
   console.log(`Raw source: ${path.relative(root, rawDir)}`);
+  if (profile.foldable) {
+    const { width, height, posture } = profile.foldable;
+    console.log(
+      `Display: ${width}x${height}, ${posture === "fold" ? "folded" : "unfolded"}`,
+    );
+  }
   console.log("");
-  deck.slides.forEach((slide, index) => {
-    const copy = slideCopy(deck, locale, slide.id);
+  screenshotSlides(deck, profile).forEach(({ slide, index }) => {
     console.log(`${index + 1}. ${slide.id}`);
     console.log(
       `   raw: ${path.relative(root, rawFileFor(rawDir, slide, index))}`,
     );
-    console.log(`   headline: ${copy.headline.join(" / ")}`);
-    console.log(`   subline: ${copy.subline}`);
+    if (!profile.foldable) {
+      const copy = slideCopy(deck, locale, slide.id);
+      console.log(`   headline: ${copy.headline.join(" / ")}`);
+      console.log(`   subline: ${copy.subline}`);
+    }
   });
 }
 
@@ -1379,7 +1476,7 @@ Commands:
 Capture options:
   --platform android|ios
   --locale en-US|ru|uk
-  --form-factor iphone|duo-outer|duo-inner|ipad|phone|tablet-7|tablet-10
+  --form-factor iphone|duo-outer|duo-inner|ipad|phone|tablet-7|tablet-10|foldable-square|foldable-wide|foldable-outer
   --device <id>             adb device id or xcrun simctl device id.
   --package <id>            Android package id. Defaults to full flavor.
   --flavor playstore|full|foss
@@ -1393,7 +1490,7 @@ Capture options:
   --dry-run                 Only write the Maestro flow.
 
 Render options:
-  --targets fastlane,googleplay,appstore,site,appstore-duo-outer,appstore-duo-inner,appstore-ipad,googleplay-tablet-7,googleplay-tablet-10
+  --targets fastlane,googleplay,appstore,site,appstore-duo-outer,appstore-duo-inner,appstore-ipad,googleplay-tablet-7,googleplay-tablet-10,googleplay-foldable-square,googleplay-foldable-wide,googleplay-foldable-outer
   --raw-dir <path>          Raw simulator screenshot directory.
   --locales en-US,ru,uk     Render multiple locales for the same platform.
 

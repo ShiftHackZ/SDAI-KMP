@@ -29,6 +29,27 @@ export const profiles = {
     kind: "tablet",
     targets: ["googleplay-tablet-10"],
   },
+  "foldable-square": {
+    platform: "android",
+    kind: "foldable",
+    targets: ["googleplay-foldable-square"],
+    slides: ["create", "settings"],
+    foldable: { posture: "unfold", width: 2106, height: 2106 },
+  },
+  "foldable-wide": {
+    platform: "android",
+    kind: "foldable",
+    targets: ["googleplay-foldable-wide"],
+    slides: ["gallery", "open"],
+    foldable: { posture: "unfold", width: 2688, height: 2016 },
+  },
+  "foldable-outer": {
+    platform: "android",
+    kind: "foldable",
+    targets: ["googleplay-foldable-outer"],
+    slides: ["controls", "providers"],
+    foldable: { posture: "fold", width: 1260, height: 2016 },
+  },
 };
 
 export function captureProfile(platform, name) {
@@ -57,7 +78,7 @@ export function additionalOutputSpecs(root) {
     label: `Google Play ${key}`,
     width: key === "tablet-7" ? 1080 : 1920,
     height: key === "tablet-7" ? 1920 : 1080,
-    type: "tablet",
+    type: "framed",
     platform: "android",
     profile: key,
     dir: (locale) =>
@@ -65,6 +86,28 @@ export function additionalOutputSpecs(root) {
     file: (slide, index) =>
       `${String(index + 1).padStart(2, "0")}-${slide.id}.png`,
   });
+  const foldables = Object.entries(profiles)
+    .filter(([, profile]) => profile.foldable)
+    .map(([key, profile]) => [
+      profile.targets[0],
+      {
+        label: `Google Play ${key}`,
+        width: profile.foldable.width,
+        height: profile.foldable.height,
+        type: "framed",
+        platform: "android",
+        profile: key,
+        dir: (locale) =>
+          path.join(
+            root,
+            "docs/screenshots/googleplay",
+            locale,
+            "foldableScreenshots",
+          ),
+        file: (slide, index) =>
+          `${String(index + 1).padStart(2, "0")}-${slide.id}-${key}.png`,
+      },
+    ]);
   return {
     "appstore-duo-outer": apple(
       "duo-outer",
@@ -83,11 +126,21 @@ export function additionalOutputSpecs(root) {
     "appstore-ipad": apple("ipad", "iPad 13-inch", 2064, 2752, "ipad-13"),
     "googleplay-tablet-7": tablet("tablet-7", "sevenInchScreenshots"),
     "googleplay-tablet-10": tablet("tablet-10", "tenInchScreenshots"),
+    ...Object.fromEntries(foldables),
   };
 }
 
-/** Prevent stretched phone captures or the wrong Duo display from being exported. */
+/** Reject captures whose dimensions do not match the intended device and posture. */
 export function validateCapture(profile, size) {
+  if (profile.foldable) {
+    const { width, height } = profile.foldable;
+    if (size.width !== width || size.height !== height) {
+      throw new Error(
+        `${profile.key} capture is ${size.width}x${size.height}; expected ${width}x${height}`,
+      );
+    }
+    return;
+  }
   const ratio = size.width / size.height;
   const limits = {
     iphone: [0.44, 0.49],

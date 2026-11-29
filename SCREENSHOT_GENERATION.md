@@ -26,8 +26,9 @@ Commands:
 - `rsvg-convert` from librsvg for rendering SVG templates to PNG.
 - Android: Maestro for automated navigation and capture.
 - Android: `adb` and a running emulator.
-- For Maestro 2.6 captures, use an Android 15 (API 35) emulator. Android 16/17
-  can stall text input; see [Maestro issue 2718](https://github.com/mobile-dev-inc/maestro/issues/2718).
+- For phone and tablet captures with Maestro 2.6, use an Android 15 (API 35)
+  emulator. Text entry can stall on Android 16 and 17.
+  [Maestro issue 2718](https://github.com/mobile-dev-inc/maestro/issues/2718)
 - iOS: Xcode command line tools and a booted iOS simulator.
 
 The capture flow assumes the app is already installed on the selected device.
@@ -72,6 +73,39 @@ Android outputs:
 
 - F-Droid fastlane: `fastlane/metadata/android/<locale>/images/phoneScreenshots/`
 - Google Play: `docs/screenshots/googleplay/<locale>/phoneScreenshots/`
+
+### Google Play foldables
+
+The foldable deck contains six framed app views per locale. The square and wide
+inner displays each supply two views, and the folded portrait display supplies
+the other two. The hardware frame preserves the captured display proportions.
+
+Use Android Emulator 37.3.10 or later. Create dedicated AVDs with the Android CLI
+using `android emulator create foldable_1_1` and
+`android emulator create foldable_4_3`. Start them, install the full dev APK on
+both, and use `adb devices` to find their serials. The capture script switches
+the emulator posture automatically. Use the square profile for
+`foldable-square` and the 4:3 profile for `foldable-wide` and `foldable-outer`.
+The `--device` serial is required for each foldable capture.
+[Android Developers capture guide](https://developer.android.com/google/play/requirements/screenshots-android-cli)
+
+```bash
+# Replace these example serials with the two AVDs' adb serials.
+square_device=emulator-5554
+wide_device=emulator-5556
+for locale in en-US ru uk; do
+  node scripts/generate_store_screenshots.mjs capture --platform android --form-factor foldable-square --device "$square_device" --locale "$locale" || exit 1
+  node scripts/generate_store_screenshots.mjs capture --platform android --form-factor foldable-wide --device "$wide_device" --locale "$locale" || exit 1
+  node scripts/generate_store_screenshots.mjs capture --platform android --form-factor foldable-outer --device "$wide_device" --locale "$locale" || exit 1
+done
+
+node scripts/generate_store_screenshots.mjs render --platform android --locales en-US,ru,uk --targets googleplay-foldable-square,googleplay-foldable-wide,googleplay-foldable-outer
+```
+
+Upload the six images in each
+`docs/screenshots/googleplay/<locale>/foldableScreenshots/` directory to that
+locale's Foldable Screenshots slot. Each PNG must fit within 8 MB and
+960–3840 pixels per side. [Play Console preview asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151)
 
 ## iOS
 
@@ -195,15 +229,18 @@ Dynamic Island or Duo camera cutout and draws one only when the capture omits it
 Duo frames retain their hinge edge. Tablet and unfolded-device frames
 use their own chrome.
 
-| Form factor | Platform | Export target            | Export size             | Raw directory below `docs/screenshots/raw/` |
-| ----------- | -------- | ------------------------ | ----------------------- | ------------------------------------------- |
-| `iphone`    | iOS      | `appstore`               | 1320 × 2868             | `ios/<locale>/`                             |
-| `duo-outer` | iOS      | `appstore-duo-outer`     | 1398 × 2034             | `ios/duo-outer/<locale>/`                   |
-| `duo-inner` | iOS      | `appstore-duo-inner`     | 2853 × 2007             | `ios/duo-inner/<locale>/`                   |
-| `ipad`      | iOS      | `appstore-ipad`          | 2064 × 2752             | `ios/ipad/<locale>/`                        |
-| `phone`     | Android  | `googleplay`, `fastlane` | 1080 × 1920; 778 × 1440 | `android/<locale>/`                         |
-| `tablet-7`  | Android  | `googleplay-tablet-7`    | 1080 × 1920             | `android/tablet-7/<locale>/`                |
-| `tablet-10` | Android  | `googleplay-tablet-10`   | 1920 × 1080             | `android/tablet-10/<locale>/`               |
+| Form factor       | Platform | Export target                | Export size             | Raw directory below `docs/screenshots/raw/` |
+| ----------------- | -------- | ---------------------------- | ----------------------- | ------------------------------------------- |
+| `iphone`          | iOS      | `appstore`                   | 1320 × 2868             | `ios/<locale>/`                             |
+| `duo-outer`       | iOS      | `appstore-duo-outer`         | 1398 × 2034             | `ios/duo-outer/<locale>/`                   |
+| `duo-inner`       | iOS      | `appstore-duo-inner`         | 2853 × 2007             | `ios/duo-inner/<locale>/`                   |
+| `ipad`            | iOS      | `appstore-ipad`              | 2064 × 2752             | `ios/ipad/<locale>/`                        |
+| `phone`           | Android  | `googleplay`, `fastlane`     | 1080 × 1920; 778 × 1440 | `android/<locale>/`                         |
+| `tablet-7`        | Android  | `googleplay-tablet-7`        | 1080 × 1920             | `android/tablet-7/<locale>/`                |
+| `tablet-10`       | Android  | `googleplay-tablet-10`       | 1920 × 1080             | `android/tablet-10/<locale>/`               |
+| `foldable-square` | Android  | `googleplay-foldable-square` | 2106 × 2106             | `android/foldable-square/<locale>/`         |
+| `foldable-wide`   | Android  | `googleplay-foldable-wide`   | 2688 × 2016             | `android/foldable-wide/<locale>/`           |
+| `foldable-outer`  | Android  | `googleplay-foldable-outer`  | 1260 × 2016             | `android/foldable-outer/<locale>/`          |
 
 Apple also accepts the transposed Duo sizes, and 2048 × 2732 or landscape
 variants for 13-inch iPad. The generator uses an unfolded landscape Duo capture

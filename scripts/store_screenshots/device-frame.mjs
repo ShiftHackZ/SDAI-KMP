@@ -17,13 +17,22 @@ export function deviceFrame({
   const screenWidth = width - sideBezel * 2;
   const screenHeight = (screenWidth * sourceSize.height) / sourceSize.width;
   const height = screenHeight + bezel * 2;
+  const isPlayFoldable = profile.startsWith("foldable-");
+  const isPlayFoldableOuter = profile === "foldable-outer";
   const radius =
-    width * (kind === "phone" ? 0.09 : kind === "foldable" ? 0.07 : 0.035);
+    width *
+    (isPlayFoldable
+      ? 0.036
+      : kind === "phone"
+        ? 0.09
+        : kind === "foldable"
+          ? 0.07
+          : 0.035);
   const isIos = platform === "ios";
   const isDuoOuter = profile === "duo-outer";
   const isDuoInner = profile === "duo-inner";
   const isPixelTablet = platform === "android" && profile === "tablet-10";
-  const leftRadius = isDuoOuter ? width * 0.012 : radius;
+  const leftRadius = isDuoOuter || isPlayFoldableOuter ? width * 0.012 : radius;
   const rightRadius = isDuoOuter ? width * 0.16 : radius;
   const outline = (inset) =>
     framePath(
@@ -43,10 +52,10 @@ export function deviceFrame({
     y + bezel,
     screenWidth,
     screenHeight,
-    isDuoOuter ? 0 : screenRadius,
+    isDuoOuter || isPlayFoldableOuter ? 0 : screenRadius,
     isDuoOuter ? rightRadius - sideBezel : screenRadius,
   );
-  const side = width * (isDuoInner ? 0.006 : 0.012);
+  const side = width * (isDuoInner || isPlayFoldable ? 0.006 : 0.012);
   const buttons =
     isDuoOuter || isDuoInner
       ? duoButtons({ x, y, width, height, side, isClosed: isDuoOuter })
@@ -80,6 +89,16 @@ export function deviceFrame({
         ? `<circle cx="${x + width - sideBezel / 2}" cy="${y + height / 2}" r="${width * 0.0035}" fill="#050508"/>`
         : `<circle cx="${x + width / 2}" cy="${y + bezel / 2}" r="${width * 0.0035}" fill="#050508"/>`
       : "";
+  const hinge = isPlayFoldable
+    ? playFoldableHinge({
+        x,
+        y,
+        width,
+        height,
+        side,
+        isClosed: isPlayFoldableOuter,
+      })
+    : "";
   return `<defs>
     <linearGradient id="edge-${id}" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="${isIos ? "#eee7dc" : "#9b9da6"}"/>
@@ -89,6 +108,7 @@ export function deviceFrame({
   </defs>
   <g filter="url(#shadow-${id})">
     ${buttons}
+    ${hinge}
     <path d="${outline(0)}" fill="url(#edge-${id})"/>
     <path d="${outline(width * 0.005)}" fill="${isPixelTablet ? "#e9e7de" : "#101116"}"/>
     <clipPath id="display-${id}"><path d="${displayOutline}"/></clipPath>
@@ -97,6 +117,17 @@ export function deviceFrame({
     ${camera}
     <path d="${outline(width * 0.004)}" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="${width * 0.002}"/>
   </g>`;
+}
+
+/** Show the spine when closed and the edges of the hinge when open. */
+function playFoldableHinge({ x, y, width, height, side, isClosed }) {
+  if (isClosed) {
+    return `<rect x="${x - width * 0.027}" y="${y + width * 0.024}" width="${width * 0.038}" height="${height - width * 0.048}" rx="${width * 0.009}" fill="#737783"/>`;
+  }
+  const center = x + width / 2;
+  const capWidth = width * 0.055;
+  return `<rect x="${center - capWidth / 2}" y="${y - side / 2}" width="${capWidth}" height="${side}" rx="${side / 2}" fill="#797d88"/>
+    <rect x="${center - capWidth / 2}" y="${y + height - side / 2}" width="${capWidth}" height="${side}" rx="${side / 2}" fill="#797d88"/>`;
 }
 
 /** Foldable controls remain outside the display in both postures. */
