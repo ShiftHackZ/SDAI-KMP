@@ -72,7 +72,7 @@ class SettingsDestinationFlowTest {
     }
 
     @Test
-    @Config(sdk = [36])
+    @Config(sdk = [33])
     fun `given configured developer installation, logs and storage usage opened and dismissed, expected parent menus restored`() {
         // Given
         val application = RuntimeEnvironment.getApplication() as AiStableDiffusionClientApp
