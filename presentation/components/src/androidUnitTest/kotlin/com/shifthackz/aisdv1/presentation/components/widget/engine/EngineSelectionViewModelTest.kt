@@ -298,8 +298,85 @@ class EngineSelectionViewModelTest {
 
         }
 
+    @Test
+    fun `given a Core ML engine picker, installed supported and unsupported models are loaded, expected only the supported choice visible and selectable`() =
+        runTest(testDispatcher) {
+            // Given
+            val source = ServerSource.LOCAL_APPLE_CORE_ML
+            val supported = LocalAiModel.CustomCoreMl.copy(downloaded = true)
+            val unsupported = supported.copy(id = "apple-coreml-sdxl-base-original")
+            mockInitialData(DataTestCase.Mock, source)
+            stubLocalCoreMlModels.value = listOf(supported, unsupported)
+            coEvery { stubGetConfigurationUseCase() } returns Configuration(
+                source = source,
+                localCoreMlModelId = supported.id,
+            )
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+            model.processIntent(EngineSelectionIntent(supported.id))
+
+            // Then
+            Assert.assertEquals(listOf(supported), model.state.value.localAiModels)
+            Assert.assertEquals(supported.id, model.state.value.selectedLocalAiModelId)
+            verify(exactly = 1) { stubPreferenceManager.localCoreMlModelId = supported.id }
+            verify(exactly = 0) { stubPreferenceManager.localOnnxModelId = any() }
+        }
+
+    @Test
+    fun `given a Bonsai engine picker, only one model is installed, expected the installed choice and independent Bonsai preference`() =
+        runTest(testDispatcher) {
+            // Given
+            val source = ServerSource.LOCAL_APPLE_BONSAI
+            val installed = LocalAiModel.CustomBonsai.copy(downloaded = true)
+            val missing = installed.copy(id = "bonsai-catalog-model", downloaded = false)
+            mockInitialData(DataTestCase.Mock, source)
+            stubLocalBonsaiModels.value = listOf(missing, installed)
+            coEvery { stubGetConfigurationUseCase() } returns Configuration(
+                source = source,
+                localBonsaiModelId = installed.id,
+            )
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+            model.processIntent(EngineSelectionIntent(installed.id))
+
+            // Then
+            Assert.assertEquals(listOf(installed), model.state.value.localAiModels)
+            Assert.assertEquals(installed.id, model.state.value.selectedLocalAiModelId)
+            verify(exactly = 1) { stubPreferenceManager.localBonsaiModelId = installed.id }
+            verify(exactly = 0) { stubPreferenceManager.localCoreMlModelId = any() }
+        }
+
+    @Test
+    fun `given the stable diffusion cpp engine picker, an installed checkpoint is selected, expected SDXL preference and only that catalog shown`() =
+        runTest(testDispatcher) {
+            // Given
+            val source = ServerSource.LOCAL_STABLE_DIFFUSION_CPP
+            val installed = LocalAiModel.CustomSdxl.copy(downloaded = true)
+            mockInitialData(DataTestCase.Mock, source)
+            stubLocalSdxlModels.value = listOf(installed)
+            coEvery { stubGetConfigurationUseCase() } returns Configuration(
+                source = source,
+                localSdxlModelId = installed.id,
+            )
+
+            // When
+            val model = createViewModel()
+            advanceUntilIdle()
+            model.processIntent(EngineSelectionIntent(installed.id))
+
+            // Then
+            Assert.assertEquals(listOf(installed), model.state.value.localAiModels)
+            Assert.assertEquals(installed.id, model.state.value.selectedLocalAiModelId)
+            verify(exactly = 1) { stubPreferenceManager.localSdxlModelId = installed.id }
+            verify(exactly = 0) { stubPreferenceManager.localOnnxModelId = any() }
+        }
+
     /**
-     * Configures the provider snapshot and catalog results observed when the model picker opens.
+     * Configures the provider snapshot plus available and saved choices when the model picker opens.
      *
      * @param testCase Catalog availability to exercise.
      * @param source Provider selected in persisted configuration.

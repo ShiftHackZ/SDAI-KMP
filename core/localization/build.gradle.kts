@@ -115,6 +115,9 @@ kotlin {
         iosMain {
             kotlin.srcDir(generateIosLocalizationCatalog)
         }
+        androidUnitTest.dependencies {
+            implementation(libs.test.junit)
+        }
         commonMain {
             dependencies {
                 implementation(libs.compose.runtime)

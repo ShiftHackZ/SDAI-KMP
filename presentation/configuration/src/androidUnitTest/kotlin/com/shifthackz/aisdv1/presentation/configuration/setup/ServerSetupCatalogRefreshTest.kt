@@ -5,11 +5,15 @@ import com.shifthackz.aisdv1.core.common.appbuild.BuildType
 import com.shifthackz.aisdv1.core.common.platform.Platform
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.core.navigation.LaunchSource
+import com.shifthackz.aisdv1.core.navigation.router.ServerSetupRouter
+import com.shifthackz.aisdv1.domain.entity.AuthorizationStorageFailure
 import com.shifthackz.aisdv1.domain.entity.Configuration
 import com.shifthackz.aisdv1.domain.entity.LocalAiModel
 import com.shifthackz.aisdv1.domain.entity.LocalModelCatalogResult
 import com.shifthackz.aisdv1.domain.entity.MnnBackend
+import com.shifthackz.aisdv1.domain.entity.OpenAiCompatibleConnection
 import com.shifthackz.aisdv1.domain.entity.ServerSource
+import com.shifthackz.aisdv1.domain.feature.auth.AuthorizationCredentials
 import com.shifthackz.aisdv1.domain.feature.openaioauth.OpenAiOAuthGateway
 import com.shifthackz.aisdv1.domain.preference.PreferenceManager
 import com.shifthackz.aisdv1.domain.usecase.downloadable.GetCachedLocalModelCatalogUseCase
@@ -18,7 +22,10 @@ import com.shifthackz.aisdv1.domain.entity.DownloadState
 import com.shifthackz.aisdv1.presentation.components.service.storage.StorageUsageObserver
 import com.shifthackz.aisdv1.domain.usecase.downloadable.RefreshLocalModelCatalogUseCase
 import com.shifthackz.aisdv1.domain.usecase.settings.ConnectToMnnUseCase
+import com.shifthackz.aisdv1.domain.usecase.settings.ConnectToOpenAiCompatibleUseCase
 import com.shifthackz.aisdv1.domain.usecase.settings.GetConfigurationUseCase
+import com.shifthackz.aisdv1.domain.usecase.settings.ResetAuthorizationCredentialsUseCase
+import com.shifthackz.aisdv1.domain.usecase.settings.RetryAuthorizationStorageUseCase
 import com.shifthackz.aisdv1.domain.entity.isServerSourceAvailableOnAndroid
 import com.shifthackz.aisdv1.domain.entity.isServerSourceAvailableOnPlatform
 import io.mockk.coEvery
@@ -43,11 +50,14 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 /**
- * Verifies independent catalog recovery in setup without replacing pending fields or persisted run settings.
+ * Exercises catalog work, credential recovery, and connection completion through setup intents.
  *
  * @author Dmitriy Moroz
  */
@@ -60,6 +70,10 @@ class ServerSetupCatalogRefreshTest {
     private val refreshLocalModelCatalogUseCase = mockk<RefreshLocalModelCatalogUseCase>()
     private val getConfigurationUseCase = mockk<GetConfigurationUseCase>()
     private val connectToMnnUseCase = mockk<ConnectToMnnUseCase>()
+    private val connectToOpenAiCompatibleUseCase = mockk<ConnectToOpenAiCompatibleUseCase>()
+    private val retryAuthorizationStorage = mockk<RetryAuthorizationStorageUseCase>()
+    private val resetAuthorizationCredentials = mockk<ResetAuthorizationCredentialsUseCase>()
+    private val router = mockk<ServerSetupRouter>(relaxUnitFun = true)
     private val preferenceManager = mockk<PreferenceManager>(relaxed = true)
     private val storageUsageObserver = mockk<StorageUsageObserver>(relaxed = true)
     private val openAiOAuthGateway = mockk<OpenAiOAuthGateway>()
@@ -570,8 +584,108 @@ class ServerSetupCatalogRefreshTest {
             verify(exactly = 0) { storageUsageObserver.notifyChanged() }
         }
 
+    @Test
+    fun `given unavailable authorization storage and a pending endpoint edit, retry is pressed twice, expected one recovery with the draft intact`() =
+        runTest {
+            // Given
+            val original = Configuration(
+                source = ServerSource.AUTOMATIC1111,
+                serverUrl = "https://saved.example.com",
+                authorizationStorageFailure = AuthorizationStorageFailure.Reason.UNAVAILABLE,
+            )
+            coEvery { getConfigurationUseCase() } returns original
+            val pending = CompletableDeferred<Unit>()
+            coEvery { retryAuthorizationStorage() } coAnswers { pending.await() }
+            val model = createViewModel()
+            advanceUntilIdle()
+            val draftUrl = "https://edited.example.com"
+            model.processIntent(ServerSetupIntent.UpdateServerUrl(draftUrl))
+            val restored = AuthorizationCredentials.HttpBasic("test-user", "test-password")
+
+            // When
+            model.processIntent(ServerSetupIntent.RetryAuthorizationStorage)
+            model.processIntent(ServerSetupIntent.RetryAuthorizationStorage)
+            runCurrent()
+            assertTrue(model.state.value.isAuthorizationStorageBusy)
+            coEvery { getConfigurationUseCase() } returns original.copy(
+                authorizationStorageFailure = null,
+                authCredentials = restored,
+            )
+            pending.complete(Unit)
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) { retryAuthorizationStorage() }
+            assertFalse(model.state.value.isAuthorizationStorageBusy)
+            assertNull(model.state.value.authorizationStorageFailure)
+            assertEquals(draftUrl, model.state.value.serverUrl)
+            assertEquals(restored, model.state.value.credentialsDomain())
+        }
+
+    @Test
+    fun `given unreadable authorization storage, reset is cancelled and then explicitly confirmed, expected one reset and any failure remains visible`() =
+        runTest {
+            // Given
+            val originalReason = AuthorizationStorageFailure.Reason.UNREADABLE
+            val resetFailure = AuthorizationStorageFailure.Reason.PERSISTENCE
+            coEvery { getConfigurationUseCase() } returns Configuration(
+                source = ServerSource.AUTOMATIC1111,
+                authorizationStorageFailure = originalReason,
+            )
+            coEvery { resetAuthorizationCredentials() } throws AuthorizationStorageFailure(
+                resetFailure
+            )
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            model.processIntent(ServerSetupIntent.RequestAuthorizationReset)
+            model.processIntent(ServerSetupIntent.CancelAuthorizationReset)
+            model.processIntent(ServerSetupIntent.ConfirmAuthorizationReset)
+            runCurrent()
+            coVerify(exactly = 0) { resetAuthorizationCredentials() }
+            model.processIntent(ServerSetupIntent.RequestAuthorizationReset)
+            model.processIntent(ServerSetupIntent.ConfirmAuthorizationReset)
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) { resetAuthorizationCredentials() }
+            assertEquals(resetFailure, model.state.value.authorizationStorageFailure)
+            assertFalse(model.state.value.isAuthorizationResetConfirmationVisible)
+            assertFalse(model.state.value.isAuthorizationStorageBusy)
+        }
+
+    @Test
+    fun `given compatible endpoint with unavailable model discovery, setup is acknowledged, expected one connection and navigation after confirmation`() =
+        runTest {
+            // Given
+            val endpoint = "https://models.example.com/api/v1"
+            coEvery { getConfigurationUseCase() } returns Configuration(
+                source = ServerSource.OPEN_AI_COMPATIBLE,
+                openAiCompatibleUrl = endpoint,
+            )
+            coEvery { connectToOpenAiCompatibleUseCase(endpoint, "") } returns Result.success(
+                OpenAiCompatibleConnection.UNVERIFIED
+            )
+            val model = createViewModel()
+            advanceUntilIdle()
+
+            // When
+            model.processIntent(ServerSetupIntent.MainButtonClick)
+            model.processIntent(ServerSetupIntent.MainButtonClick)
+            advanceUntilIdle()
+            assertEquals(ServerSetupState.Modal.ConnectionUnverified, model.state.value.modal)
+            verify(exactly = 0) { router.navigateToPostSetupConfigLoader() }
+            model.processIntent(ServerSetupIntent.AcknowledgeUnverifiedConnection)
+
+            // Then
+            coVerify(exactly = 1) { connectToOpenAiCompatibleUseCase(endpoint, "") }
+            verify(exactly = 1) { router.navigateToPostSetupConfigLoader() }
+            assertEquals(ServerSetupState.Modal.None, model.state.value.modal)
+        }
+
     /**
-     * Binds the production setup reducer to one virtual scheduler and its real lifecycle cancellation.
+     * Binds setup intents and asynchronous work to one test scheduler and its lifecycle cancellation.
      *
      * @author Dmitriy Moroz
      */
@@ -604,7 +718,7 @@ class ServerSetupCatalogRefreshTest {
             connectToSdxlUseCase = mockk(relaxed = true),
             connectToCoreMlUseCase = mockk(relaxed = true),
             connectToBonsaiUseCase = mockk(relaxed = true),
-            connectToOpenAiCompatibleUseCase = mockk(relaxed = true),
+            connectToOpenAiCompatibleUseCase = connectToOpenAiCompatibleUseCase,
             connectToEasyDiffusionUseCase = mockk(relaxed = true),
             connectToOpenAiUseCase = mockk(relaxed = true),
             connectToStabilityAiUseCase = mockk(relaxed = true),
@@ -615,11 +729,11 @@ class ServerSetupCatalogRefreshTest {
             storageUsageObserver = storageUsageObserver,
             linksProvider = mockk(relaxed = true),
             preferenceManager = preferenceManager,
-            router = mockk(relaxed = true),
+            router = router,
             openAiOAuthGateway = openAiOAuthGateway,
             setServerConfigurationUseCase = mockk(relaxed = true),
-            retryAuthorizationStorageUseCase = mockk(relaxed = true),
-            resetAuthorizationCredentialsUseCase = mockk(relaxed = true),
+            retryAuthorizationStorageUseCase = retryAuthorizationStorage,
+            resetAuthorizationCredentialsUseCase = resetAuthorizationCredentials,
         ).also { viewModel = it }
     }
 }

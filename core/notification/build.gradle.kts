@@ -4,6 +4,7 @@ plugins {
 
 android {
     namespace = "com.shifthackz.aisdv1.core.notification"
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 kotlin {
@@ -14,6 +15,11 @@ kotlin {
             implementation(libs.koin.core)
             implementation(libs.koin.android)
             implementation(libs.androidx.core)
+        }
+
+        androidUnitTest.dependencies {
+            implementation(libs.test.junit)
+            implementation(libs.test.roboelectric)
         }
     }
 }

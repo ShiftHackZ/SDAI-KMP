@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.emptyFlow
  * @param seedValidator Seed validator supplied to both production view models; unrelated sampler tests accept all seeds.
  * @param nativeSeedValidator Validator configured for native providers, independently supplied by seed tests.
  * @param easyDiffusionSeedValidator Validator configured for the Easy Diffusion unsigned 32-bit seed range.
+ * @param formUpdates Shared history-to-form channel, optionally populated before the ViewModel starts.
  *
  * @author Dmitriy Moroz
  */
@@ -63,10 +64,17 @@ internal class SamplerRecoveryViewModelFixture(
     },
     nativeSeedValidator: SeedValidator = seedValidator,
     easyDiffusionSeedValidator: SeedValidator = seedValidator,
+    formUpdates: GenerationFormUpdateEvent = GenerationFormUpdateEvent(),
 ) {
     val settings = MutableStateFlow(Settings(serverUrl = "http://server-a:7860"))
     val errors = mutableListOf<Throwable>()
-    private val preferences = mockk<PreferenceManager>(relaxed = true) {
+
+    /**
+     * Supplies saved controls independently of the observable provider settings.
+     *
+     * @author Dmitriy Moroz
+     */
+    val preferences = mockk<PreferenceManager>(relaxed = true) {
         every { observe() } returns settings
         every { textToImageSamplingSteps } returns 20
         every { textToImageCfgScale } returns 7f
@@ -143,7 +151,7 @@ internal class SamplerRecoveryViewModelFixture(
                 wakeLockInterActor = mockk(),
                 platformServices = mockk(),
                 buildInfoProvider = BuildInfoProvider.stub,
-                generationFormUpdateEvent = GenerationFormUpdateEvent(),
+                generationFormUpdateEvent = formUpdates,
                 dimensionValidator = mockk(),
                 seedValidator = seedValidator,
                 nativeSeedValidator = nativeSeedValidator,
@@ -194,7 +202,7 @@ internal class SamplerRecoveryViewModelFixture(
                 wakeLockInterActor = mockk(),
                 platformServices = mockk(),
                 buildInfoProvider = BuildInfoProvider.stub,
-                generationFormUpdateEvent = GenerationFormUpdateEvent(),
+                generationFormUpdateEvent = formUpdates,
                 dimensionValidator = mockk(),
                 seedValidator = seedValidator,
                 nativeSeedValidator = nativeSeedValidator,
