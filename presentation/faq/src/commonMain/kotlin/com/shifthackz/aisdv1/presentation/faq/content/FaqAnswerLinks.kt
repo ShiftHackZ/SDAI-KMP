@@ -20,11 +20,11 @@ private val faqUrlPattern = Regex(
 internal fun String.withFaqLinks(styles: TextLinkStyles): AnnotatedString = buildAnnotatedString {
     append(this@withFaqLinks)
     for (match in faqUrlPattern.findAll(this@withFaqLinks)) {
-        val candidate = requireNotNull(match.groups[2])
-        val url = candidate.value.trimFaqUrlEnd()
+        val (prefix, candidate) = match.destructured
+        val url = candidate.trimFaqUrlEnd()
         val authority = url.substringAfter("://").takeWhile { it !in "/?#" }
         if (authority.isNotEmpty() && '@' !in authority) {
-            val start = candidate.range.first
+            val start = match.range.first + prefix.length
             addLink(LinkAnnotation.Url(url, styles), start, start + url.length)
         }
     }
