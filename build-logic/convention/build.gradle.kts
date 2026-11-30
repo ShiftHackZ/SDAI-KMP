@@ -43,6 +43,10 @@ gradlePlugin {
             id = "generic.kmp.compose"
             implementationClass = "KmpComposeConventionPlugin"
         }
+        register("DiTests") {
+            id = "generic.di-tests"
+            implementationClass = "DiTestsConventionPlugin"
+        }
         register("Application") {
             id = "generic.application"
             implementationClass = "ApplicationConventionPlugin"

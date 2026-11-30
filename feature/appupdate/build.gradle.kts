@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.generic.kmp.library)
     alias(libs.plugins.generic.flavors)
     alias(libs.plugins.jetbrains.kotlin.serialization)
+    alias(libs.plugins.generic.di.tests)
 }
 
 android {

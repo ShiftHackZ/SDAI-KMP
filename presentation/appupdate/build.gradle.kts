@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.generic.kmp.compose)
     alias(libs.plugins.generic.flavors)
+    alias(libs.plugins.generic.di.tests)
 }
 
 android {

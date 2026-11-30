@@ -140,6 +140,7 @@ google-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 generic-flavors = { id = "generic.flavors", version = "unspecified" }
 generic-kmp-library = { id = "generic.kmp.library", version = "unspecified" }
 generic-kmp-compose = { id = "generic.kmp.compose", version = "unspecified" }
+generic-di-tests = { id = "generic.di-tests", version = "unspecified" }
 generic-baseline-profm = { id = "generic.baseline.profm", version = "unspecified" }
 generic-application = { id = "generic.application", version = "unspecified" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

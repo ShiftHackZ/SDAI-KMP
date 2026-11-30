@@ -8,13 +8,13 @@ import com.shifthackz.aisdv1.core.common.file.FileProviderDescriptor
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.core.common.time.TimeProvider
 import com.shifthackz.aisdv1.core.imageprocessing.di.imageProcessingModule
-import com.shifthackz.aisdv1.core.notification.di.notificationModule
 import com.shifthackz.aisdv1.core.mvi.diagnostics.uiDiagnosticsModule
+import com.shifthackz.aisdv1.core.notification.di.notificationModule
 import com.shifthackz.aisdv1.domain.di.domainModule
 import com.shifthackz.aisdv1.domain.feature.sdxl.StableDiffusionCpp
-import com.shifthackz.aisdv1.domain.gateway.UpscalerGateway
 import com.shifthackz.aisdv1.domain.gateway.NativeGenerationGateway
 import com.shifthackz.aisdv1.domain.gateway.ProcessExitDiagnosticsGateway
+import com.shifthackz.aisdv1.domain.gateway.UpscalerGateway
 import com.shifthackz.aisdv1.domain.preference.PreferenceManager
 import com.shifthackz.aisdv1.feature.openaioauth.di.openAiOAuthModule
 import com.shifthackz.aisdv1.presentation.app.di.commonApplicationModules
@@ -47,21 +47,32 @@ fun startAndroidApplication(
         modules(commonApplicationModules)
         modules(notificationModule, imageProcessingModule, openAiOAuthModule)
         modules(*domainModule, *presentationModule)
-        modules(uiDiagnosticsModule(isEnabled = isDiagnosticsEnabled), module {
-            single<BuildInfoProvider> { bindings.buildInfoProvider }
-            single<DispatchersProvider> { bindings.dispatchersProvider }
-            single<TimeProvider> { bindings.timeProvider }
-            single<FileProviderDescriptor> { bindings.fileProviderDescriptor }
-            single<ActivityIntentProvider> { bindings.activityIntentProvider }
-            single<NativeGenerationGateway> { bindings.nativeGenerationGateway }
-            single<ProcessExitDiagnosticsGateway> { bindings.processExitDiagnosticsGateway }
-            single<StableDiffusionCpp> { bindings.stableDiffusionCpp }
-            single<UpscalerGateway> { bindings.upscalerGateway }
-        })
+        modules(
+            uiDiagnosticsModule(isEnabled = isDiagnosticsEnabled),
+            androidHostBindingsModule(bindings)
+        )
     }.koin
     initializeApplicationLanguage(graph)
     return object : AndroidAppServices {
         override val workerFactory: WorkerFactory get() = graph.get()
         override val preferenceManager: PreferenceManager get() = graph.get()
     }
+}
+
+/**
+ * Registers the platform services owned by the Android host without invoking their providers.
+ *
+ * @param bindings Lazily supplied host services that override the shared defaults.
+ * @author Dmitriy Moroz
+ */
+internal fun androidHostBindingsModule(bindings: AndroidHostBindings) = module {
+    single<BuildInfoProvider> { bindings.buildInfoProvider }
+    single<DispatchersProvider> { bindings.dispatchersProvider }
+    single<TimeProvider> { bindings.timeProvider }
+    single<FileProviderDescriptor> { bindings.fileProviderDescriptor }
+    single<ActivityIntentProvider> { bindings.activityIntentProvider }
+    single<NativeGenerationGateway> { bindings.nativeGenerationGateway }
+    single<ProcessExitDiagnosticsGateway> { bindings.processExitDiagnosticsGateway }
+    single<StableDiffusionCpp> { bindings.stableDiffusionCpp }
+    single<UpscalerGateway> { bindings.upscalerGateway }
 }

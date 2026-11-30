@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.generic.kmp.library)
+    alias(libs.plugins.generic.di.tests)
 }
 
 android {

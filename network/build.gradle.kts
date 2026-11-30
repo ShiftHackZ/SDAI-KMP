@@ -3,6 +3,7 @@ import org.gradle.api.tasks.testing.Test
 plugins {
     alias(libs.plugins.generic.kmp.library)
     alias(libs.plugins.jetbrains.kotlin.serialization)
+    alias(libs.plugins.generic.di.tests)
 }
 
 val providerContractOutput = layout.buildDirectory.file("provider-contracts/models.json")

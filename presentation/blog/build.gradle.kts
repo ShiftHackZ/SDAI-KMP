@@ -4,6 +4,7 @@ import org.gradle.jvm.toolchain.JavaToolchainService
 
 plugins {
     alias(libs.plugins.generic.kmp.compose)
+    alias(libs.plugins.generic.di.tests)
 }
 
 compose.resources {

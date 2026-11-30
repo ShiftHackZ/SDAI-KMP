@@ -5,13 +5,14 @@ import com.shifthackz.aisdv1.domain.entity.NativeGenerationEngine
 import com.shifthackz.aisdv1.domain.entity.NativeGenerationRequest
 import com.shifthackz.aisdv1.domain.feature.diffusion.NativeInferenceEngine
 import com.shifthackz.aisdv1.feature.bonsai.di.bonsaiInferenceModule
-import com.shifthackz.aisdv1.feature.mnn.di.mnnModule
-import org.koin.core.parameter.parametersOf
-import org.koin.dsl.module
 import com.shifthackz.aisdv1.feature.mediapipe.di.mediaPipeInferenceModule
+import com.shifthackz.aisdv1.feature.mnn.di.mnnModule
 import com.shifthackz.aisdv1.feature.onnx.di.onnxInferenceModule
 import com.shifthackz.aisdv1.feature.sdxl.di.sdxlInferenceModule
+import org.koin.core.module.Module
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 
 /**
  * The only place that resolves per-job feature dependencies; never installed in the host graph.
@@ -35,25 +36,7 @@ internal class NativeInferenceEngineFactoryImpl(
      * @author Dmitriy Moroz
      */
     override fun create(request: NativeGenerationRequest): NativeInferenceEngine {
-        val graph = koinApplication {
-            modules(
-                module { single<Context> { context } },
-                when (request.engine) {
-                    NativeGenerationEngine.MNN -> mnnModule
-                    NativeGenerationEngine.ONNX -> onnxInferenceModule(
-                        request,
-                        isDiagnosticsEnabled = isDiagnosticsEnabled,
-                    )
-
-                    NativeGenerationEngine.MEDIA_PIPE -> mediaPipeInferenceModule(context)
-                    NativeGenerationEngine.SDCPP -> sdxlInferenceModule()
-                    NativeGenerationEngine.UPSCALER -> if (request.modelPath.endsWith(".mnn")) mnnModule
-                    else sdxlInferenceModule(isUpscaler = true)
-
-                    NativeGenerationEngine.BONSAI -> bonsaiInferenceModule()
-                }
-            )
-        }
+        val graph = koinApplication { modules(modulesFor(request)) }
         return try {
             val engine = graph.koin.get<NativeInferenceEngine> { parametersOf(request.engine) }
             OwnedNativeInferenceEngine(engine, graph)
@@ -61,4 +44,24 @@ internal class NativeInferenceEngineFactoryImpl(
             graph.close(); throw failure
         }
     }
+
+    /**
+     * Selects the child context and the one runtime module that owns the submitted job.
+     *
+     * @param request Captured engine selection and model path.
+     * @author Dmitriy Moroz
+     */
+    internal fun modulesFor(request: NativeGenerationRequest): List<Module> = listOf(
+        module { single<Context> { context } },
+        when (request.engine) {
+            NativeGenerationEngine.MNN -> mnnModule
+            NativeGenerationEngine.ONNX -> onnxInferenceModule(request, isDiagnosticsEnabled)
+            NativeGenerationEngine.MEDIA_PIPE -> mediaPipeInferenceModule(context)
+            NativeGenerationEngine.SDCPP -> sdxlInferenceModule()
+            NativeGenerationEngine.UPSCALER -> if (request.modelPath.endsWith(".mnn")) mnnModule
+            else sdxlInferenceModule(isUpscaler = true)
+
+            NativeGenerationEngine.BONSAI -> bonsaiInferenceModule()
+        }
+    )
 }

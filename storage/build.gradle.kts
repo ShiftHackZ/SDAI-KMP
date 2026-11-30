@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.generic.kmp.library)
     alias(libs.plugins.google.ksp)
     alias(libs.plugins.androidx.room)
+    alias(libs.plugins.generic.di.tests)
 }
 
 android {

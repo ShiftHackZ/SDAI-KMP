@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.generic.kmp.library)
     alias(libs.plugins.generic.flavors)
+    alias(libs.plugins.generic.di.tests)
 }
 
 android {
@@ -17,6 +18,7 @@ kotlin {
 
         androidUnitTest.dependencies {
             implementation(libs.test.junit)
+            implementation(libs.test.mockk)
         }
     }
 }
