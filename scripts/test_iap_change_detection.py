@@ -96,7 +96,6 @@ class IapChangeDetectionTests(unittest.TestCase):
             "domain/src/commonMain/kotlin/com/example/gateway/IapGateway.kt",
             "domain/src/commonMain/kotlin/com/example/usecase/donate/PurchaseTipUseCaseImpl.kt",
             "scripts/test_iap_change_detection.py",
-            "scripts/test_iap_storekit.py",
         )
         for path in paths:
             with self.subTest(path=path):

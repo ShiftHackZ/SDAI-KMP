@@ -1,16 +1,6 @@
+@preconcurrency import AiSdPresentation
 import Foundation
 import StoreKit
-
-#if canImport(AiSdIap)
-  @preconcurrency import AiSdIap
-
-  // Kotlin exports shorter Swift names when the IAP module is linked independently.
-  typealias DomainIapProduct = IapProduct
-  typealias DomainIapPurchaseResult = IapPurchaseResult
-  typealias DomainIapTransaction = IapTransaction
-#else
-  @preconcurrency import AiSdPresentation
-#endif
 
 /// Owns store payments independently of Compose screen and coroutine lifetimes.
 @MainActor

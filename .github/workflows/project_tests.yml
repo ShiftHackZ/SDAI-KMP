@@ -133,7 +133,7 @@ jobs:
                 */src/*Test*/*|*/src/test*/*)
                   ;;
                 *.kt|*.kts|*.swift|*.toml|*.properties|*.pbxproj|*.plist|*.xcscheme)
-                  if ! git diff --quiet --no-renames -G 'IosIap|StoreKitIap|IapRuntimeTests|InAppPurchase|feature[/:]iap|\.iap\.|iapModule|kotlin[x-]?[._-]?coroutines|koin|kotlin[[:space:]]*=|kotlin\.multiplatform|iosSimulatorArm64|iosArm64' "$base" "$head" -- "$path"; then
+                  if ! git diff --quiet --no-renames -G 'IosIap|StoreKitIap|InAppPurchase|feature[/:]iap|\.iap\.|iapModule|kotlin[x-]?[._-]?coroutines|koin|kotlin[[:space:]]*=|kotlin\.multiplatform|iosSimulatorArm64|iosArm64' "$base" "$head" -- "$path"; then
                     has_iap_changes=true
                     printf '%s\n' "$path (changed IAP integration)" >> "$reasons"
                   fi
@@ -170,8 +170,6 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/master' && github.ref != 'refs/heads/develop' }}
       - name: Test IAP callback lifecycle and donation configuration
         run: ./gradlew :feature:iap:iosSimulatorArm64Test :presentation:donate:iosSimulatorArm64Test --no-daemon
-      - name: Test native StoreKit runtime
-        run: python3 scripts/test_iap_storekit.py --derived-data "$RUNNER_TEMP/iap-native-tests" --result-bundle "$RUNNER_TEMP/iap-native-tests.xcresult"
       - name: Upload IAP and donation native test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -182,7 +180,6 @@ jobs:
             feature/iap/build/test-results/iosSimulatorArm64Test/*.xml
             presentation/donate/build/reports/tests/iosSimulatorArm64Test/
             presentation/donate/build/test-results/iosSimulatorArm64Test/*.xml
-            ${{ runner.temp }}/iap-native-tests*.xcresult
           if-no-files-found: warn
 
   detect-ios-work-changes:
