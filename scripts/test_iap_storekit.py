@@ -16,7 +16,8 @@ def main():
     parser.add_argument("--derived-data", type=Path, default=ROOT / "build/ios-iap-tests/DerivedData")
     parser.add_argument("--result-bundle", type=Path, default=ROOT / "build/reports/ios-iap-tests.xcresult")
     args = parser.parse_args()
-    if args.result_bundle.exists():
+    approval_bundle = args.result_bundle.with_name(args.result_bundle.stem + "-ask-to-buy.xcresult")
+    if args.result_bundle.exists() or approval_bundle.exists():
         parser.error("Result bundle already exists; pass a new --result-bundle path.")
 
     devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "--json"]))
@@ -32,20 +33,32 @@ def main():
         parser.error("No matching available iPhone simulator. Install an iOS runtime or pass a listed simulator UDID.")
     args.result_bundle.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
-        ["./gradlew", ":presentation:app:linkDebugFrameworkIosSimulatorArm64", "--no-daemon"],
+        ["./gradlew", ":feature:iap:linkDebugFrameworkIosSimulatorArm64", "--no-daemon"],
         cwd=ROOT, check=True,
     )
-    subprocess.run(
-        [
+    # Ask to Buy changes StoreKit's process-wide environment. Keep those scenarios
+    # in a separate test-host process so they cannot affect normal payment settlement.
+    approval_tests = [
+        "IapRuntimeTests/StoreKitIapRuntimeTests/" + name
+        for name in (
+            "test_given_pending_approval_request_is_approved_expected_pending_then_one_verified_event",
+            "test_given_purchase_in_flight_another_tip_is_requested_expected_second_request_rejected",
+        )
+    ]
+    for action, bundle, selector in (
+        ("test", args.result_bundle, "-skip-testing:"),
+        ("test-without-building", approval_bundle, "-only-testing:"),
+    ):
+        subprocess.run([
             "xcodebuild", "-project", "feature/iap/swift/Tests/IapRuntimeTests.xcodeproj",
             "-scheme", "IapRuntimeTests", "-destination", "id=" + selected["udid"],
             "-derivedDataPath", str(args.derived_data.resolve()),
-            "-resultBundlePath", str(args.result_bundle.resolve()),
+            "-resultBundlePath", str(bundle.resolve()),
             "-parallel-testing-enabled", "NO", "-test-timeouts-enabled", "YES",
             "-default-test-execution-time-allowance", "30",
-            "-maximum-test-execution-time-allowance", "30", "test",
-        ], cwd=ROOT, check=True,
-    )
+            "-maximum-test-execution-time-allowance", "30",
+            *[selector + name for name in approval_tests], action,
+        ], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

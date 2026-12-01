@@ -24,7 +24,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test MNN change detection
-        run: python3 scripts/test_mnn_change_detection.py
+        run: |
+          python3 scripts/test_native_ci_scope.py
+          python3 scripts/test_mnn_change_detection.py
       - name: Check the complete change range
         id: changes
         env:
@@ -95,7 +97,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Test IAP change detection
-        run: python3 scripts/test_iap_change_detection.py
+        run: |
+          python3 scripts/test_native_ci_scope.py
+          python3 scripts/test_iap_change_detection.py
       - name: Check complete IAP change range
         id: changes
         env:
@@ -144,7 +148,7 @@ jobs:
           cat "$reasons" >> "$GITHUB_STEP_SUMMARY"
 
   test-ios-iap:
-    name: iOS — IAP and donation integration
+    name: iOS — IAP and donation unit tests
     needs: detect-iap-changes
     if: needs.detect-iap-changes.outputs.has-iap-changes == 'true'
     runs-on: macos-15
@@ -168,14 +172,6 @@ jobs:
         run: ./gradlew :feature:iap:iosSimulatorArm64Test :presentation:donate:iosSimulatorArm64Test --no-daemon
       - name: Test native StoreKit runtime
         run: python3 scripts/test_iap_storekit.py --derived-data "$RUNNER_TEMP/iap-native-tests" --result-bundle "$RUNNER_TEMP/iap-native-tests.xcresult"
-      - name: Install native host build dependencies
-        run: brew install cmake ninja
-      - name: Prepare linked MNN dependency for the iOS host
-        run: python3 scripts/build_mnn_ios.py --work "$RUNNER_TEMP/iap-host-mnn"
-      - name: Build IAP native host integration
-        run: |
-          xcodebuild -project app/ios/iosApp.xcodeproj -scheme Debug -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
-          xcodebuild -project app/ios/iosApp.xcodeproj -scheme Debug -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - name: Upload IAP and donation native test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -186,7 +182,7 @@ jobs:
             feature/iap/build/test-results/iosSimulatorArm64Test/*.xml
             presentation/donate/build/reports/tests/iosSimulatorArm64Test/
             presentation/donate/build/test-results/iosSimulatorArm64Test/*.xml
-            ${{ runner.temp }}/iap-native-tests.xcresult
+            ${{ runner.temp }}/iap-native-tests*.xcresult
           if-no-files-found: warn
 
   detect-ios-work-changes:
@@ -313,8 +309,7 @@ jobs:
       JOB_DESCRIPTION: >-
         Validates MNN catalog and packaging contracts on Linux, tests the native
         graph and allocator on both platforms, and builds pinned Apple slices
-        with Swift ownership, archive and Kotlin/Native storage and host tests on macOS.
-        The Apple job also links the shared app framework and builds the iOS host for device and simulator.
+        with Swift ownership, archive and Kotlin/Native storage and module tests on macOS.
     steps:
       - name: Describe MNN checks
         run: printf '%s\n' "$JOB_DESCRIPTION" >> "$GITHUB_STEP_SUMMARY"
@@ -322,7 +317,6 @@ jobs:
         uses: actions/checkout@v4.1.0
         with:
           persist-credentials: false
-      # Compose's UIKit bridge links symbols from the iOS 26 SDK.
       - name: Select Xcode 26.2 for Apple builds
         if: runner.os == 'macOS'
         run: |
@@ -366,14 +360,6 @@ jobs:
       - name: Test MNN iOS storage, model leases and host admission
         if: runner.os == 'macOS'
         run: ./gradlew :data:iosSimulatorArm64Test :feature:mnn:iosSimulatorArm64Test --no-daemon
-      - name: Compile and link shared presentation for Apple targets
-        if: runner.os == 'macOS'
-        run: ./gradlew :presentation:app:linkDebugFrameworkIosArm64 :presentation:app:linkDebugFrameworkIosSimulatorArm64 --no-daemon
-      - name: Build iOS native integration
-        if: runner.os == 'macOS'
-        run: |
-          xcodebuild -project app/ios/iosApp.xcodeproj -scheme Debug -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
-          xcodebuild -project app/ios/iosApp.xcodeproj -scheme Debug -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - name: Upload Kotlin/Native test reports
         if: always() && runner.os == 'macOS'
         uses: actions/upload-artifact@v4

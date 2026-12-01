@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+
 plugins {
     alias(libs.plugins.generic.kmp.library)
     alias(libs.plugins.generic.di.tests)
@@ -6,6 +8,14 @@ plugins {
 android { namespace = "com.shifthackz.aisdv1.feature.iap" }
 
 kotlin {
+    targets.withType<KotlinNativeTarget>().configureEach {
+        binaries.framework {
+            baseName = "AiSdIap"
+            isStatic = true
+            export(project(":domain"))
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             api(project(":domain"))

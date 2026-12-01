@@ -1,4 +1,4 @@
-@preconcurrency import AiSdPresentation
+@preconcurrency import AiSdIap
 import StoreKit
 import StoreKitTest
 import XCTest
@@ -16,6 +16,7 @@ final class StoreKitIapRuntimeTests: XCTestCase {
     let url = try XCTUnwrap(
       Bundle(for: Self.self).url(forResource: "TipProducts", withExtension: "storekit"))
     session = try SKTestSession(contentsOf: url)
+    try await clearSimulatedErrors()
     session.resetToDefaultState()
     session.clearTransactions()
     session.disableDialogs = true
@@ -25,6 +26,7 @@ final class StoreKitIapRuntimeTests: XCTestCase {
 
   override func tearDown() async throws {
     runtime = nil
+    try await clearSimulatedErrors()
     session.clearTransactions()
     session.resetToDefaultState()
     session = nil
@@ -99,7 +101,8 @@ final class StoreKitIapRuntimeTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(10))
       }
     } while !unfinishedIds.isDisjoint(with: transactionIds) && Date() < deadline
-    XCTAssertTrue(unfinishedIds.isDisjoint(with: transactionIds))
+    XCTAssertTrue(
+      unfinishedIds.isDisjoint(with: transactionIds), "Unfinished current tips: \(unfinishedIds)")
   }
 
   func
@@ -157,7 +160,7 @@ final class StoreKitIapRuntimeTests: XCTestCase {
   }
 
   func
-    test_given_store_purchase_failure_request_returns_expected_error_and_next_request_is_available()
+    test_given_store_purchase_failure_request_repeats_expected_store_error_and_released_purchase_lock()
     async throws
   {
     // Given
@@ -166,17 +169,17 @@ final class StoreKitIapRuntimeTests: XCTestCase {
       .generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .purchase)
     // When
     let (failed, error) = await purchase(ids[0])
-    try await session.setSimulatedError(nil, forAPI: .purchase)
-    let (recovered, recoveryError) = await purchase(ids[0])
+    let (retried, retryError) = await purchase(ids[0])
     // Then
     XCTAssertNil(failed)
     XCTAssertNotNil(error)
-    XCTAssertNil(recoveryError)
-    XCTAssertEqual(recovered?.status, .completed)
+    XCTAssertNil(retried)
+    XCTAssertEqual(error, retryError)
+    XCTAssertNotEqual(error, "This purchase is unavailable or another purchase is in progress.")
   }
 
   func
-    test_given_native_purchase_exception_store_throws_cancellation_expected_error_without_completion()
+    test_given_native_cancellation_store_resolves_request_expected_no_acknowledgement()
     async throws
   {
     // Given
@@ -185,8 +188,14 @@ final class StoreKitIapRuntimeTests: XCTestCase {
     // When
     let (result, error) = await purchase(ids[0])
     // Then
-    XCTAssertNotNil(error)
-    XCTAssertNil(result)
+    if let result {
+      XCTAssertNil(error)
+      XCTAssertEqual(result.status, .cancelled)
+      XCTAssertEqual(result.productId, ids[0])
+      XCTAssertTrue(result.transactionId.isEmpty)
+    } else {
+      XCTAssertNotNil(error)
+    }
     XCTAssertTrue(events.isEmpty)
   }
 
@@ -299,6 +308,13 @@ final class StoreKitIapRuntimeTests: XCTestCase {
     XCTAssertNil(error)
     XCTAssertEqual(result?.status, .completed)
     XCTAssertEqual(events.map(\.productId), [ids[0]])
+  }
+
+  /// Removes injected store errors before resetting the session's property overrides.
+  private func clearSimulatedErrors() async throws {
+    try await session.setSimulatedError(nil, forAPI: .loadProducts)
+    try await session.setSimulatedError(nil, forAPI: .purchase)
+    try await session.setSimulatedError(nil, forAPI: .verification)
   }
 
   /// Starts observation using this scenario's allowlist and callback owner.

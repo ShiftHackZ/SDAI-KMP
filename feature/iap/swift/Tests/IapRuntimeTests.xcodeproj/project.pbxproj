@@ -29,8 +29,8 @@
 			GENERATE_INFOPLIST_FILE = YES;
 			PRODUCT_BUNDLE_IDENTIFIER = com.shifthackz.aisdv1.iap.tests;
 			PRODUCT_NAME = "$(TARGET_NAME)";
-			FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(PROJECT_DIR)/../../../../presentation/app/build/bin/iosSimulatorArm64/debugFramework", "$(PLATFORM_DIR)/Developer/Library/Frameworks");
-			OTHER_LDFLAGS = ("$(inherited)", "-framework", AiSdPresentation, "-framework", StoreKitTest);
+			FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(PROJECT_DIR)/../../build/bin/iosSimulatorArm64/debugFramework", "$(PLATFORM_DIR)/Developer/Library/Frameworks");
+			OTHER_LDFLAGS = ("$(inherited)", "-framework", AiSdIap, "-framework", StoreKitTest);
 			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks", "$(PLATFORM_DIR)/Developer/Library/Frameworks");
 			SUPPORTED_PLATFORMS = iphonesimulator;
 			SWIFT_OPTIMIZATION_LEVEL = "-Onone";
