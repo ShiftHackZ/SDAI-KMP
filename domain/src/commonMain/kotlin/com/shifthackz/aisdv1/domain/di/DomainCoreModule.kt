@@ -1,5 +1,11 @@
 package com.shifthackz.aisdv1.domain.di
 
+import com.shifthackz.aisdv1.domain.usecase.donate.GetTipProductsUseCase
+import com.shifthackz.aisdv1.domain.usecase.donate.GetTipProductsUseCaseImpl
+import com.shifthackz.aisdv1.domain.usecase.donate.PurchaseTipUseCase
+import com.shifthackz.aisdv1.domain.usecase.donate.PurchaseTipUseCaseImpl
+import com.shifthackz.aisdv1.domain.usecase.donate.ObserveTipTransactionsUseCase
+import com.shifthackz.aisdv1.domain.usecase.donate.ObserveTipTransactionsUseCaseImpl
 import com.shifthackz.aisdv1.domain.usecase.donate.FetchOrGetDonationOptionsUseCase
 import com.shifthackz.aisdv1.domain.usecase.donate.FetchOrGetDonationOptionsUseCaseImpl
 import com.shifthackz.aisdv1.domain.usecase.appupdate.CheckAppUpdateUseCase
@@ -305,6 +311,10 @@ import org.koin.dsl.module
  * @author Dmitriy Moroz
  */
 val coreDomainModule = module {
+    factory<GetTipProductsUseCase> { GetTipProductsUseCaseImpl(get()) }
+    factory<PurchaseTipUseCase> { PurchaseTipUseCaseImpl(get()) }
+    factory<ObserveTipTransactionsUseCase> { ObserveTipTransactionsUseCaseImpl(get()) }
+
     factory<FetchOrGetDonationOptionsUseCase> { FetchOrGetDonationOptionsUseCaseImpl(repository = get()) }
 
     factory<FetchOrGetFaqUseCase> { FetchOrGetFaqUseCaseImpl(repository = get()) }

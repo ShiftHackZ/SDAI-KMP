@@ -6,13 +6,23 @@ import com.shifthackz.aisdv1.domain.entity.DonationAsset
 import com.shifthackz.aisdv1.domain.entity.DonationGroup
 import com.shifthackz.aisdv1.domain.entity.DonationOption
 import com.shifthackz.aisdv1.domain.entity.Supporter
+import com.shifthackz.aisdv1.domain.entity.IapProduct
+import com.shifthackz.aisdv1.domain.entity.TipProducts
 
 /**
- * Supplies fictional supporter acknowledgements with fixed dates and no account or network access.
+ * Supplies fixed donation catalogs and fictional acknowledgements without store or network access.
  *
  * @author Dmitriy Moroz
  */
 internal object DonatePreviewFixtures {
+    val tipProducts = TipProducts.ids.mapIndexed { index, id ->
+        IapProduct(
+            productId = id,
+            title = listOf("Small tip", "Medium tip", "Large tip")[index],
+            description = "Optional support",
+            formattedPrice = listOf("€0.99", "€4.99", "€9.99")[index],
+        )
+    }
     val paymentGroups = listOf(
         DonationGroup(
             id = "ethereum", title = "Ethereum", network = "Ethereum (ERC-20)",

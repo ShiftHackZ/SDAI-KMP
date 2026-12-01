@@ -5,6 +5,7 @@ import SwiftUI
 struct AIStableDiffusionIOSApp: App {
   init() {
     let koin = KoinBootstrapKt.doInitKoin()
+    IosIapRuntimeModuleKt.installIosIapRuntime(koin: koin, runtime: StoreKitIapRuntime())
     IosWorkExecutionModuleKt.installIosWorkExecution(
       koin: koin, execution: IosWorkExecutionAdapter())
     SiliconDiffusionMnnRuntimeComposition.install(koin: koin)

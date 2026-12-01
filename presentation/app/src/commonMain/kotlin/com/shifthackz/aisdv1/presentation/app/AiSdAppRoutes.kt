@@ -29,6 +29,7 @@ import com.shifthackz.aisdv1.presentation.configuration.loader.ConfigurationLoad
 import com.shifthackz.aisdv1.presentation.configuration.setup.ServerSetupScreen
 import com.shifthackz.aisdv1.presentation.configuration.upscaler.UpscalerSetupScreen
 import com.shifthackz.aisdv1.presentation.debug.DebugMenuScreen
+import com.shifthackz.aisdv1.presentation.donate.di.donateTabsQualifier
 import com.shifthackz.aisdv1.presentation.donate.DonateScreen
 import com.shifthackz.aisdv1.presentation.faq.FaqScreen
 import com.shifthackz.aisdv1.presentation.gallery.detail.GalleryDetailScreen
@@ -284,7 +285,7 @@ internal fun OverlayRouteContent(
         }
 
         AppRoute.Donate -> {
-            DonateScreen(router = router)
+            DonateScreen(tabs = koin.get(donateTabsQualifier), router = router)
         }
 
         AppRoute.Faq -> FaqScreen(onBack = router::navigateBack)

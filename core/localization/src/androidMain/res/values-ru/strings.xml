@@ -963,4 +963,9 @@
     <string name="donate_cached">Показаны сохранённые способы поддержки. Не удалось загрузить актуальные.</string>
     <string name="settings_item_music_break">Музыкальная пауза</string>
     <string name="settings_help_music_break">Посмотрите клип SDAI от D10G3N на YouTube.</string>
+    <string name="donate_tip_explanation">Поддержите разработку добровольными чаевыми. Все функции доступны без оплаты.</string>
+    <string name="donate_tip_unavailable">Покупки для поддержки сейчас недоступны.</string>
+    <string name="donate_tip_error">Магазин не смог выполнить запрос. Попробуйте ещё раз.</string>
+    <string name="donate_tip_pending">Ваш запрос на поддержку отправлен в Apple.</string>
+    <string name="donate_tip_thanks">Спасибо за поддержку SDAI!</string>
 </resources>

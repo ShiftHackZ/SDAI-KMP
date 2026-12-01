@@ -25,17 +25,18 @@ import com.shifthackz.aisdv1.presentation.components.widget.surface.PlatformSurf
 /**
  * Reserves themed card space with the shared shimmer animation while a tab loads its first content.
  *
- * @param isSupporters Whether to show compact acknowledgement rows instead of payment destination cards.
+ * @param tab Tab whose content geometry the placeholder collection reserves.
  * @param loadingDescription Localized loading announcement for the placeholder collection.
  * @param modifier Bounds of the loading collection.
  * @author Dmitriy Moroz
  */
 @Composable
 internal fun DonateLoading(
-    isSupporters: Boolean,
+    tab: DonateScreenTab,
     loadingDescription: String,
     modifier: Modifier = Modifier,
 ) {
+    val isSupporters = tab == DonateScreenTab.SUPPORTERS
     Column(
         modifier = modifier.fillMaxWidth().semantics {
             contentDescription = loadingDescription
@@ -46,35 +47,65 @@ internal fun DonateLoading(
         repeat(if (isSupporters) 6 else 3) {
             PlatformSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(if (isSupporters) 16.dp else 20.dp),
+                shape = RoundedCornerShape(
+                    when (tab) {
+                        DonateScreenTab.SUPPORTERS -> 16.dp
+                        DonateScreenTab.DONATION_OPTIONS -> 20.dp
+                        DonateScreenTab.TIP_JAR -> 24.dp
+                    }
+                ),
                 color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
                 Column(
                     Modifier.padding(if (isSupporters) 12.dp else 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(
-                        Modifier.fillMaxWidth(0.45f).height(24.dp).clip(RoundedCornerShape(8.dp))
-                            .shimmer()
-                    )
-                    Box(
-                        Modifier.fillMaxWidth(0.6f).height(16.dp).clip(RoundedCornerShape(8.dp))
-                            .shimmer()
-                    )
-                    if (!isSupporters) {
+                    if (tab == DonateScreenTab.TIP_JAR) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)).shimmer())
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    Modifier.fillMaxWidth(0.7f).height(24.dp)
+                                        .clip(RoundedCornerShape(8.dp)).shimmer()
+                                )
+                                Box(
+                                    Modifier.fillMaxWidth().height(16.dp)
+                                        .clip(RoundedCornerShape(8.dp)).shimmer()
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            Modifier.fillMaxWidth(0.45f).height(24.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .shimmer()
+                        )
+                        Box(
+                            Modifier.fillMaxWidth(0.6f).height(16.dp).clip(RoundedCornerShape(8.dp))
+                                .shimmer()
+                        )
+                    }
+                    if (tab == DonateScreenTab.DONATION_OPTIONS) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             repeat(3) { Box(Modifier.size(28.dp).clip(CircleShape).shimmer()) }
                         }
                     }
-                    Box(
-                        Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(8.dp))
-                            .shimmer()
-                    )
-                    if (!isSupporters) {
+                    if (tab != DonateScreenTab.TIP_JAR) {
+                        Box(
+                            Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(8.dp))
+                                .shimmer()
+                        )
+                    }
+                    if (tab == DonateScreenTab.DONATION_OPTIONS) {
                         Box(
                             Modifier.fillMaxWidth(0.8f).height(18.dp).clip(RoundedCornerShape(8.dp))
                                 .shimmer()
                         )
+                    }
+                    if (!isSupporters) {
                         Box(
                             Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp))
                                 .shimmer()

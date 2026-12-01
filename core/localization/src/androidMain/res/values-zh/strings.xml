@@ -1015,4 +1015,9 @@
     <string name="donate_cached">正在显示已保存的捐赠方式，暂时无法获取最新选项。</string>
     <string name="settings_item_music_break">音乐小憩</string>
     <string name="settings_help_music_break">在 YouTube 上观看 D10G3N 的 SDAI 音乐视频。</string>
+    <string name="donate_tip_explanation">通过自愿打赏支持开发。无需打赏也能使用所有功能。</string>
+    <string name="donate_tip_unavailable">支持购买目前不可用。</string>
+    <string name="donate_tip_error">商店无法完成此请求，请重试。</string>
+    <string name="donate_tip_pending">您的支持请求已提交给 Apple。</string>
+    <string name="donate_tip_thanks">感谢您支持 SDAI！</string>
 </resources>

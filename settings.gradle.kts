@@ -36,6 +36,7 @@ val modules = listOf(
     ":domain",
     ":feature:appupdate",
     ":feature:auth",
+    ":feature:iap",
     ":feature:civitai",
     ":presentation:civitai",
     ":feature:backup",

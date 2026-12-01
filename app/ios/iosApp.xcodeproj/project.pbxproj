@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C1A000000000000000000001 /* StoreKitIapRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A000000000000000000002 /* StoreKitIapRuntime.swift */; };
 		01E3BA3B29521AF4AFA6B3FE /* WorkActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EAB2E034F6EF6EA0A53CEDE /* WorkActivityWidget.swift */; };
 		05E42D465E82E45910B99282 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 80C3902E683C8226E45ACD84 /* Foundation.framework */; };
 		075629F1A9B4BBE16D173CFB /* WorkLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7AADDD9DD38E4A769B2C54 /* WorkLiveActivity.swift */; };
@@ -54,6 +55,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C1A000000000000000000002 /* StoreKitIapRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../../feature/iap/swift/AppBridge/StoreKitIapRuntime.swift; sourceTree = SOURCE_ROOT; };
 		073EB322AFFEE915E0550DF1 /* GenerationActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GenerationActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1EAB2E034F6EF6EA0A53CEDE /* WorkActivityWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorkActivityWidget.swift; path = ../../feature/work/swift/LiveActivity/WorkActivityWidget.swift; sourceTree = SOURCE_ROOT; };
 		3697469811053D14E50ECFA2 /* WorkActivityContent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WorkActivityContent.swift; path = ../../feature/work/swift/LiveActivity/WorkActivityContent.swift; sourceTree = SOURCE_ROOT; };
@@ -113,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				6A2A00000000000000000002 /* AIStableDiffusionIOSApp.swift */,
+				C1A000000000000000000002 /* StoreKitIapRuntime.swift */,
 				6A2A00000000000000000004 /* ComposeView.swift */,
 				6A2A00000000000000000102 /* ComposeContainerViewController.swift */,
 				6A2A00000000000000000053 /* ../../feature/work/swift/AppBridge/IosWorkSession.swift */,
@@ -328,6 +331,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6A2A00000000000000000001 /* AIStableDiffusionIOSApp.swift in Sources */,
+				C1A000000000000000000001 /* StoreKitIapRuntime.swift in Sources */,
 				6A2A00000000000000000003 /* ComposeView.swift in Sources */,
 				6A2A00000000000000000101 /* ComposeContainerViewController.swift in Sources */,
 				6A2A00000000000000000052 /* ../../feature/work/swift/AppBridge/IosWorkSession.swift in Sources */,

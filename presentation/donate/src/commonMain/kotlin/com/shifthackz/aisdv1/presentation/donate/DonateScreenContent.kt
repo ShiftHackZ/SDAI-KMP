@@ -1,22 +1,15 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.shifthackz.aisdv1.presentation.donate
 
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,9 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
-import com.shifthackz.aisdv1.presentation.components.theme.global.persistentBottomBarWindowInsets
 import com.shifthackz.aisdv1.presentation.components.theme.global.persistentTopAppBarWindowInsets
 import com.shifthackz.aisdv1.presentation.components.widget.navigation.PlatformTabBar
 import com.shifthackz.aisdv1.presentation.components.widget.toolbar.PlatformScaffold
@@ -38,36 +29,37 @@ import com.shifthackz.aisdv1.presentation.components.widget.toolbar.platformTool
 import kotlinx.coroutines.flow.drop
 
 /**
- * Presents network-specific payment choices and independently loaded supporter acknowledgements.
+ * Hosts navigation chrome and retained page compositions without observing tab business data.
  *
- * @param state Current payment and supporter loading results.
- * @param strings Localized explanation and action labels.
- * @param processIntent Sends payment selection, retry and navigation requests to the state holder.
- * @param modifier Layout modifiers for the page scaffold.
- * @param listState Retained page scroll position.
- * @param snackbarHostState Clipboard confirmation messages owned by the screen host.
- * @param supportersListState Retained acknowledgement-list position independent of payment choices.
- * @param brandIcon Platform branding displayed beside the support introduction.
+ * @param tabs Configured pages, displayed in enum declaration order.
+ * @param selectedTab Current navigation selection.
+ * @param strings Localized toolbar, tab and accessibility labels.
+ * @param onSelectTab Receives tab taps and completed pager swipes.
+ * @param onNavigateBack Returns to the parent route.
+ * @param modifier Layout applied to the scaffold.
+ * @param tabContent Independent tab screens using their retained scroll position and active-page flag.
  * @author Dmitriy Moroz
  */
 @Composable
 fun DonateScreenContent(
-    state: DonateState,
+    tabs: Set<DonateScreenTab>,
+    selectedTab: DonateScreenTab,
     strings: DonateScreenStrings,
-    processIntent: (DonateIntent) -> Unit,
+    onSelectTab: (DonateScreenTab) -> Unit,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(),
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    supportersListState: LazyListState = rememberLazyListState(),
-    brandIcon: @Composable () -> Unit = {},
+    tabContent: @Composable (DonateScreenTab, LazyListState, Boolean) -> Unit,
 ) {
-    val selectedPage = if (state.isSupportersTab) 1 else 0
-    val pager = rememberPagerState(initialPage = selectedPage) { 2 }
-    val isSupportersSelected by rememberUpdatedState(state.isSupportersTab)
+    require(tabs.isNotEmpty()) { "Donation tabs must not be empty" }
+    val orderedTabs = remember(tabs) { DonateScreenTab.entries.filter { it in tabs } }
+    val selectedPage = orderedTabs.indexOf(selectedTab).coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = selectedPage) { orderedTabs.size }
+    val currentTab by rememberUpdatedState(selectedTab)
+    val selectTab by rememberUpdatedState(onSelectTab)
     LaunchedEffect(selectedPage) { pager.animateScrollToPage(selectedPage) }
-    LaunchedEffect(pager) {
+    LaunchedEffect(pager, orderedTabs) {
         snapshotFlow { pager.settledPage }.drop(1).collect { page ->
-            if ((page == 1) != isSupportersSelected) processIntent(DonateIntent.SelectTab(page == 1))
+            orderedTabs.getOrNull(page)?.let { tab -> if (tab != currentTab) selectTab(tab) }
         }
     }
     PlatformScaffold(
@@ -84,47 +76,37 @@ fun DonateScreenContent(
                 },
                 navigationIcon = {
                     ToolbarBackButton(
-                        onClick = { processIntent(DonateIntent.NavigateBack) },
-                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = strings.backContentDescription,
+                        onClick = onNavigateBack, icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = strings.backContentDescription
                     )
                 },
                 windowInsets = persistentTopAppBarWindowInsets(),
                 bottomContentHeight = if (isPlatformToolbarNative) 56.dp else 48.dp,
                 bottomContent = {
                     PlatformTabBar(
-                        labels = listOf(strings.optionsTitle, strings.supportersTab),
+                        labels = orderedTabs.map {
+                            if (it == DonateScreenTab.SUPPORTERS) {
+                                strings.supportersTab
+                            } else {
+                                strings.optionsTitle
+                            }
+                        },
                         selectedIndex = selectedPage,
-                        onSelect = { processIntent(DonateIntent.SelectTab(it == 1)) },
+                        onSelect = { onSelectTab(orderedTabs[it]) },
                     )
                 },
             )
         },
     ) { paddingValues ->
-        Box(Modifier.padding(paddingValues).fillMaxSize()) {
-            HorizontalPager(
-                state = pager,
-                modifier = Modifier.fillMaxSize(),
-                key = { it },
-            ) { pageIndex ->
-                if (pageIndex == 0) {
-                    DonatePaymentPage(
-                        state = state, strings = strings, listState = listState,
-                        canReportToolbarScroll = !state.isSupportersTab,
-                        processIntent = processIntent, brandIcon = brandIcon,
-                    )
-                } else {
-                    DonateSupportersPage(
-                        state = state, strings = strings, listState = supportersListState,
-                        canReportToolbarScroll = state.isSupportersTab,
-                    )
-                }
-            }
-            SnackbarHost(
-                snackbarHostState,
-                Modifier.align(Alignment.BottomCenter)
-                    .windowInsetsPadding(persistentBottomBarWindowInsets()),
-            )
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.padding(paddingValues).fillMaxSize(),
+            key = { orderedTabs[it] },
+            beyondViewportPageCount = orderedTabs.size - 1,
+        ) { pageIndex ->
+            val tab = orderedTabs[pageIndex]
+            val listState = rememberLazyListState()
+            tabContent(tab, listState, tab == selectedTab)
         }
     }
 }

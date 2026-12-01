@@ -24,6 +24,7 @@ import com.shifthackz.aisdv1.network.di.coreNetworkModule
 import com.shifthackz.aisdv1.network.di.networkModule
 import com.shifthackz.aisdv1.presentation.appupdate.di.appUpdatePresentationModule
 import com.shifthackz.aisdv1.work.di.backgroundWorkModule
+import com.shifthackz.aisdv1.feature.iap.di.iapModule
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
@@ -35,6 +36,7 @@ import org.koin.mp.KoinPlatform
  */
 internal val commonApplicationModules = listOf(
     appUpdateModule,
+    iapModule,
     appUpdatePresentationModule,
     coreNetworkModule,
     networkModule,

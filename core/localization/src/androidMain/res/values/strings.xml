@@ -1000,4 +1000,9 @@
     <string name="donate_cached">Showing saved donation options. The latest options are unavailable.</string>
     <string name="settings_item_music_break">Music break</string>
     <string name="settings_help_music_break">Watch the SDAI music video by D10G3N on YouTube.</string>
+    <string name="donate_tip_explanation">Support development with an optional tip. All features remain available without tipping.</string>
+    <string name="donate_tip_unavailable">Support purchases are currently unavailable.</string>
+    <string name="donate_tip_error">The store could not complete this request. Please try again.</string>
+    <string name="donate_tip_pending">Your support request was submitted to Apple.</string>
+    <string name="donate_tip_thanks">Thank you for supporting SDAI!</string>
 </resources>

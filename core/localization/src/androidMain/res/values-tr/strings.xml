@@ -963,4 +963,9 @@
     <string name="donate_cached">Kaydedilen bağış seçenekleri gösteriliyor. Güncel seçeneklere ulaşılamıyor.</string>
     <string name="settings_item_music_break">Müzik molası</string>
     <string name="settings_help_music_break">D10G3N’in SDAI müzik videosunu YouTube’da izleyin.</string>
+    <string name="donate_tip_explanation">Geliştirmeyi isteğe bağlı bir bahşişle destekleyin. Tüm özellikler bahşiş vermeden kullanılabilir.</string>
+    <string name="donate_tip_unavailable">Destek satın alımları şu anda kullanılamıyor.</string>
+    <string name="donate_tip_error">Mağaza bu isteği tamamlayamadı. Lütfen tekrar deneyin.</string>
+    <string name="donate_tip_pending">Destek isteğiniz Apple’a gönderildi.</string>
+    <string name="donate_tip_thanks">SDAI desteğiniz için teşekkürler!</string>
 </resources>

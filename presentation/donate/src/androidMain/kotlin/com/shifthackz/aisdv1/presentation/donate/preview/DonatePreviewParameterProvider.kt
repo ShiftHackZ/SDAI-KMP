@@ -1,64 +1,70 @@
 package com.shifthackz.aisdv1.presentation.donate.preview
 
-import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
-
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.shifthackz.aisdv1.domain.entity.DonationAsset
 import com.shifthackz.aisdv1.domain.entity.DonationGroup
 import com.shifthackz.aisdv1.domain.entity.DonationOption
-import com.shifthackz.aisdv1.presentation.donate.DonateState
+import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
+import com.shifthackz.aisdv1.presentation.donate.DonateScreenTab
+import com.shifthackz.aisdv1.presentation.donate.options.DonationOptionsState
+import com.shifthackz.aisdv1.presentation.donate.supporters.SupportersState
+import com.shifthackz.aisdv1.presentation.donate.tipjar.TipJarState
 
 /**
- * Supplies both tabs across loading, retry, saved content, currency artwork and acknowledgements.
+ * Supplies independent content snapshots for external-support and store-support tab configurations.
  *
  * @author Dmitriy Moroz
  */
 internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonatePreviewCase> {
     private val supporter = DonatePreviewFixtures.supporter
-    private val populated = DonateState(
-        isSupportersTab = true,
+    private val populated = DonationOptionsState(
         isLoadingOptions = false,
-        isLoadingSupporters = false,
-        supporters = listOf(supporter),
         donationGroups = DonatePreviewFixtures.paymentGroups
     )
     private val group = populated.donationGroups.first()
     private val option = group.options.first()
+    private val longGroups = List(20) { group.copy(id = "network-$it", title = "Network $it") }
+    private val storeTabs = setOf(DonateScreenTab.TIP_JAR, DonateScreenTab.SUPPORTERS)
     private val cases = listOf(
-        DonatePreviewCase("Supporters loading", DonateState(isSupportersTab = true)),
-        DonatePreviewCase("Supporters empty", populated.copy(supporters = emptyList())),
+        DonatePreviewCase(
+            "Store container loading",
+            tab = DonateScreenTab.TIP_JAR,
+            tabs = storeTabs
+        ),
+        DonatePreviewCase(
+            "Store container choices", tab = DonateScreenTab.TIP_JAR, tabs = storeTabs,
+            tips = TipJarState(isLoading = false, products = DonatePreviewFixtures.tipProducts)
+        ),
+        DonatePreviewCase(
+            "Store container error", tab = DonateScreenTab.TIP_JAR, tabs = storeTabs,
+            tips = TipJarState(isLoading = false, hasError = true)
+        ),
+        DonatePreviewCase(
+            "Store container supporters", tab = DonateScreenTab.SUPPORTERS, tabs = storeTabs,
+            supporters = SupportersState(false, DonatePreviewFixtures.mixed)
+        ),
+        DonatePreviewCase("Payment loading", options = DonationOptionsState()),
+        DonatePreviewCase("Payment empty"),
+        DonatePreviewCase("Payment choices", options = populated),
         DonatePreviewCase(
             "Saved payment choices",
-            populated.copy(isSupportersTab = false, isUsingCachedOptions = true)
+            options = populated.copy(isUsingCachedOptions = true)
         ),
         DonatePreviewCase(
             "Saved choices retrying",
-            populated.copy(
-                isSupportersTab = false,
-                isUsingCachedOptions = true,
-                isLoadingOptions = true
-            )
+            options = populated.copy(isUsingCachedOptions = true, isLoadingOptions = true)
+        ),
+        DonatePreviewCase(
+            "Payment error",
+            options = DonationOptionsState(isLoadingOptions = false, hasOptionsError = true)
         ),
         DonatePreviewCase(
             "Uncached retrying",
-            DonateState(hasOptionsError = true, isLoadingSupporters = false)
-        ),
-        DonatePreviewCase(
-            "Payment empty",
-            populated.copy(isSupportersTab = false, donationGroups = emptyList())
-        ),
-        DonatePreviewCase(
-            "Supporters ready while payments load",
-            populated.copy(isLoadingOptions = true)
-        ),
-        DonatePreviewCase(
-            "Payments ready while supporters load",
-            populated.copy(isSupportersTab = false, isLoadingSupporters = true)
+            options = DonationOptionsState(hasOptionsError = true)
         ),
         DonatePreviewCase(
             "All currency icons",
-            populated.copy(
-                isSupportersTab = false,
+            options = populated.copy(
                 donationGroups = listOf(
                     group.copy(
                         options = listOf(
@@ -78,16 +84,11 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
         ),
         DonatePreviewCase(
             "Future currency icon",
-            populated.copy(
-                isSupportersTab = false,
+            options = populated.copy(
                 donationGroups = listOf(
                     group.copy(
                         options = listOf(
-                            option.copy(
-                                assets = listOf(
-                                    DonationAsset("NEW", "unknown")
-                                )
-                            )
+                            option.copy(assets = listOf(DonationAsset("NEW", "unknown")))
                         )
                     )
                 )
@@ -95,8 +96,7 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
         ),
         DonatePreviewCase(
             "Payment provider link",
-            populated.copy(
-                isSupportersTab = false,
+            options = populated.copy(
                 donationGroups = listOf(
                     DonationGroup(
                         "provider",
@@ -117,8 +117,7 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
         ),
         DonatePreviewCase(
             "Long network and address",
-            populated.copy(
-                isSupportersTab = false,
+            options = populated.copy(
                 donationGroups = listOf(
                     group.copy(
                         title = "A network with a long published display name",
@@ -130,18 +129,12 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
         ),
         DonatePreviewCase(
             "Multiple choices per network",
-            populated.copy(
-                isSupportersTab = false,
+            options = populated.copy(
                 donationGroups = listOf(
                     group.copy(
                         options = listOf(
                             option,
-                            DonationOption(
-                                "another",
-                                DonationOptionKind.CRYPTO,
-                                "Alternative address",
-                                address = "A second destination"
-                            )
+                            option.copy(id = "another", address = "A second destination")
                         )
                     )
                 )
@@ -149,114 +142,116 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
         ),
         DonatePreviewCase(
             "Long payment list",
-            populated.copy(
-                isSupportersTab = false,
-                donationGroups = List(20) { group.copy(id = "network-$it", title = "Network $it") })
+            options = populated.copy(donationGroups = longGroups)
         ),
         DonatePreviewCase(
             "Long payment list scrolled",
-            populated.copy(
-                isSupportersTab = false,
-                donationGroups = List(20) {
-                    group.copy(
-                        id = "network-$it",
-                        title = "Network $it"
-                    )
-                }),
+            options = populated.copy(donationGroups = longGroups),
             firstVisibleItem = 12
         ),
-        DonatePreviewCase("Payment choices", populated.copy(isSupportersTab = false)),
-        DonatePreviewCase("Loading", DonateState()),
         DonatePreviewCase(
-            "Payment error",
-            DonateState(
-                isLoadingSupporters = false,
-                isLoadingOptions = false,
-                hasOptionsError = true
-            )
+            "Supporters loading",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState()
         ),
+        DonatePreviewCase("Supporters empty", tab = DonateScreenTab.SUPPORTERS),
         DonatePreviewCase(
-            "No payment options or supporters",
-            DonateState(isLoadingOptions = false, isLoadingSupporters = false)
+            "Single supporter",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, listOf(supporter))
         ),
-        DonatePreviewCase("Single supporter", populated),
         DonatePreviewCase(
             "Without message",
-            populated.copy(supporters = listOf(supporter.copy(message = "")))
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, listOf(supporter.copy(message = "")))
         ),
         DonatePreviewCase(
             "Blank message",
-            populated.copy(supporters = listOf(supporter.copy(message = "   ")))
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, listOf(supporter.copy(message = "   ")))
         ),
         DonatePreviewCase(
-            "Multiline message", populated.copy(
-                supporters = listOf(
-                    supporter.copy(message = "Thank you for the app.\nIt is great to create images on the go.\nKeep up the good work!"),
-                )
+            "Multiline message",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(
+                false,
+                listOf(supporter.copy(message = "Thank you.\nKeep creating!"))
             )
         ),
         DonatePreviewCase(
-            "Long message", populated.copy(
-                supporters = listOf(
+            "Long message",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(
+                false,
+                listOf(
                     supporter.copy(
-                        message = "Thank you for continuing to improve this project and making creative tools available to more people. ".repeat(
-                            4
+                        message = "Thank you for making creative tools available. ".repeat(
+                            10
                         )
-                    ),
+                    )
                 )
             )
         ),
         DonatePreviewCase(
-            "Long name", populated.copy(
-                supporters = listOf(
-                    supporter.copy(name = "A supporter with a long display name"),
-                )
+            "Long name",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(
+                false,
+                listOf(supporter.copy(name = "A supporter with a long display name"))
             )
         ),
         DonatePreviewCase(
-            "Unicode name and message", populated.copy(
-                supporters = listOf(
-                    supporter.copy(name = "Олексій", message = "Дякую! 🎨 ありがとうございます！"),
-                )
+            "Unicode name and message",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(
+                false,
+                listOf(supporter.copy(name = "Олексій", message = "Дякую! 🎨 ありがとうございます！"))
             )
         ),
         DonatePreviewCase(
             "Blank name",
-            populated.copy(supporters = listOf(supporter.copy(name = "")))
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, listOf(supporter.copy(name = "")))
         ),
         DonatePreviewCase(
-            "Unformatted date", populated.copy(
-                supporters = listOf(
-                    supporter.copy(date = "Nov 2026"),
-                )
-            )
+            "Unformatted date",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, listOf(supporter.copy(date = "Nov 2026")))
         ),
         DonatePreviewCase(
             "Mixed supporters",
-            populated.copy(supporters = DonatePreviewFixtures.mixed)
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, DonatePreviewFixtures.mixed)
         ),
         DonatePreviewCase(
-            "Long list · Top",
-            populated.copy(supporters = DonatePreviewFixtures.many)
+            "Long list top",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, DonatePreviewFixtures.many)
         ),
         DonatePreviewCase(
-            "Long list · Lower rows",
-            populated.copy(supporters = DonatePreviewFixtures.many),
+            "Long list lower rows",
+            tab = DonateScreenTab.SUPPORTERS,
+            supporters = SupportersState(false, DonatePreviewFixtures.many),
             firstVisibleItem = 12
         ),
+        DonatePreviewCase(
+            "Payments ready while supporters load",
+            options = populated,
+            supporters = SupportersState()
+        ),
+        DonatePreviewCase(
+            "Supporters ready while payments load",
+            tab = DonateScreenTab.SUPPORTERS,
+            options = DonationOptionsState(),
+            supporters = SupportersState(false, listOf(supporter))
+        ),
     )
-
-    /**
-     * Named payment and acknowledgement states displayed in both application palettes.
-     *
-     * @author Dmitriy Moroz
-     */
     override val values: Sequence<DonatePreviewCase> = cases.asSequence()
 
     /**
-     * Identifies the tab, content state or retained list-position scenario.
+     * Names the tab/content scenario shown in the preview picker.
      *
-     * @param index Position in the ordered donation-state list.
+     * @param index Ordered snapshot position.
      * @author Dmitriy Moroz
      */
     override fun getDisplayName(index: Int): String = cases[index].name

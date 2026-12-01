@@ -18,6 +18,7 @@ kotlin {
             export(project(":feature:bonsai"))
             export(project(":feature:mnn"))
             export(project(":feature:work"))
+            export(project(":feature:iap"))
             export(project(":feature:coreml"))
             export(project(":feature:openai-oauth"))
         }
@@ -60,6 +61,7 @@ kotlin {
             implementation(project(":feature:backup"))
             implementation(project(":feature:benchmark"))
             api(project(":feature:work"))
+            api(project(":feature:iap"))
             api(project(":feature:bonsai"))
             api(project(":feature:mnn"))
             api(project(":feature:coreml"))

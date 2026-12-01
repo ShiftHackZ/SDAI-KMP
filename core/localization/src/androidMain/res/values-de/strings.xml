@@ -1000,4 +1000,9 @@
     <string name="donate_cached">Gespeicherte Spendenoptionen werden angezeigt. Die aktuellen Optionen sind nicht verfügbar.</string>
     <string name="settings_item_music_break">Musikpause</string>
     <string name="settings_help_music_break">Sieh dir das SDAI-Musikvideo von D10G3N auf YouTube an.</string>
+    <string name="donate_tip_explanation">Unterstütze die Entwicklung mit einem freiwilligen Trinkgeld. Alle Funktionen bleiben ohne Trinkgeld verfügbar.</string>
+    <string name="donate_tip_unavailable">Unterstützungskäufe sind derzeit nicht verfügbar.</string>
+    <string name="donate_tip_error">Der Store konnte diese Anfrage nicht abschließen. Bitte versuche es erneut.</string>
+    <string name="donate_tip_pending">Deine Unterstützungsanfrage wurde an Apple gesendet.</string>
+    <string name="donate_tip_thanks">Vielen Dank für deine Unterstützung von SDAI!</string>
 </resources>

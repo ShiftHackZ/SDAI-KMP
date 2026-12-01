@@ -3,16 +3,61 @@ package com.shifthackz.aisdv1.presentation.donate
 import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
 
 import com.shifthackz.aisdv1.presentation.donate.preview.DonatePreviewParameterProvider
+import com.shifthackz.aisdv1.presentation.donate.preview.TipJarPreviewParameterProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Keeps the preview picker representative of both tabs and the retry and offline states.
+ * Keeps the preview picker representative of platform tab sets and loading, recovery and payment states.
  *
  * @author Dmitriy Moroz
  */
 class DonatePreviewCoverageTest {
+    @Test
+    fun `given donation container previews, available tabs are inspected, expected platform configurations with valid selected content`() {
+        // Given
+        val cases = DonatePreviewParameterProvider().values.toList()
+        // When
+        val store = cases.filter { DonateScreenTab.TIP_JAR in it.tabs }
+        val external = cases.filter { DonateScreenTab.DONATION_OPTIONS in it.tabs }
+        // Then
+        assertTrue(cases.all { it.tab in it.tabs })
+        assertTrue(store.isNotEmpty())
+        assertTrue(external.isNotEmpty())
+        assertTrue(store.all { DonateScreenTab.DONATION_OPTIONS !in it.tabs })
+        assertTrue(store.any { it.tab == DonateScreenTab.SUPPORTERS })
+        assertTrue(store.any { it.tab == DonateScreenTab.TIP_JAR && it.tips.hasError })
+        assertTrue(store.any { it.tab == DonateScreenTab.TIP_JAR && it.tips.isLoading })
+        assertTrue(store.any { it.tab == DonateScreenTab.TIP_JAR && it.tips.products.isNotEmpty() })
+    }
+
+    @Test
+    fun `given tip jar previews, named states are inspected, expected loading recovery and distinct payment feedback coverage`() {
+        // Given
+        val provider = TipJarPreviewParameterProvider()
+        val cases = provider.values.toList()
+        // When
+        val states = cases.map { it.state }
+        // Then
+        assertEquals(cases.size, cases.map { it.name }.distinct().size)
+        cases.forEachIndexed { index, scenario ->
+            assertEquals(
+                scenario.name,
+                provider.getDisplayName(index)
+            )
+        }
+        assertTrue(states.any { it.isLoading && !it.hasError })
+        assertTrue(states.any { it.isLoading && it.hasError })
+        assertTrue(states.any { !it.isLoading && !it.hasError && it.products.isEmpty() })
+        assertTrue(states.any { it.hasError && it.products.isNotEmpty() })
+        assertTrue(states.any { it.isPurchasing })
+        assertTrue(states.any { it.hasPendingNotice && !it.hasCompletedTip })
+        assertTrue(states.any { !it.hasPendingNotice && it.hasCompletedTip })
+        assertTrue(states.any { it.hasPendingNotice && it.hasCompletedTip })
+        assertTrue(states.any { it.products.size == 1 })
+    }
+
     @Test
     fun `given donation preview catalog, scenarios are enumerated, expected unique descriptive picker names`() {
         // Given
@@ -35,8 +80,9 @@ class DonatePreviewCoverageTest {
         // Given
         val cases = DonatePreviewParameterProvider().values.toList()
         // When
-        val payments = cases.map { it.state }.filter { !it.isSupportersTab }
-        val supporters = cases.map { it.state }.filter { it.isSupportersTab }
+        val payments =
+            cases.filter { it.tab == DonateScreenTab.DONATION_OPTIONS }.map { it.options }
+        val supporters = cases.filter { it.tab == DonateScreenTab.SUPPORTERS }.map { it.supporters }
         // Then
         assertTrue(payments.any { it.isLoadingOptions })
         assertTrue(payments.any { !it.isLoadingOptions && it.donationGroups.isEmpty() })
@@ -51,7 +97,7 @@ class DonatePreviewCoverageTest {
         // Given
         val cases = DonatePreviewParameterProvider().values.toList()
         // When
-        val states = cases.map { it.state }
+        val states = cases.map { it.options }
         // Then
         assertTrue(states.any { it.hasOptionsError && !it.isLoadingOptions })
         assertTrue(states.any { it.hasOptionsError && it.isLoadingOptions })
@@ -64,11 +110,11 @@ class DonatePreviewCoverageTest {
         // Given
         val cases = DonatePreviewParameterProvider().values.toList()
         // When
-        val options = cases.flatMap { it.state.donationGroups }.flatMap { it.options }
+        val options = cases.flatMap { it.options.donationGroups }.flatMap { it.options }
         // Then
         assertTrue(options.any { it.kind == DonationOptionKind.LINK })
         assertTrue(options.any { option -> option.assets.any { it.icon == "unknown" } })
-        assertTrue(cases.any { it.firstVisibleItem > 0 && it.state.isSupportersTab })
-        assertTrue(cases.any { it.firstVisibleItem > 0 && !it.state.isSupportersTab })
+        assertTrue(cases.any { it.firstVisibleItem > 0 && it.tab == DonateScreenTab.SUPPORTERS })
+        assertTrue(cases.any { it.firstVisibleItem > 0 && it.tab == DonateScreenTab.DONATION_OPTIONS })
     }
 }

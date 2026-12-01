@@ -95,7 +95,7 @@ class IosWorkChangeDetectionTests(unittest.TestCase):
 
     def test_given_ios_and_shared_work_sources_when_the_range_is_checked_expected_native_work_tests_run(self):
         # Given
-        paths = [["feature/work/src/iosMain/kotlin/ModelDownloadManagerImpl.kt","changed\n"],["feature/work/src/iosTest/kotlin/AdmissionTest.kt","changed\n"],["feature/work/src/commonMain/kotlin/WorkModule.kt","changed\n"],["feature/work/swift/AppBridge/IosWorkExecutionAdapter.swift","changed\n"],["feature/work/build.gradle.kts","changed\n"]]
+        paths = [["presentation/donate/src/commonMain/kotlin/DonateScreen.kt","changed\n"],["presentation/donate/build.gradle.kts","changed\n"],["presentation/donate/src/iosMain/kotlin/DonateScreenTabs.kt","changed\n"],["presentation/donate/src/iosTest/kotlin/IosDiModuleTest.kt","changed\n"],["feature/iap/src/iosMain/kotlin/IosIapGateway.kt","changed\n"],["feature/iap/swift/AppBridge/StoreKitIapRuntime.swift","changed\n"],["domain/src/commonMain/kotlin/com/example/gateway/IapGateway.kt","changed\n"],["domain/src/commonMain/kotlin/com/example/usecase/donate/PurchaseTipUseCase.kt","changed\n"],["feature/work/src/iosMain/kotlin/ModelDownloadManagerImpl.kt","changed\n"],["feature/work/src/iosTest/kotlin/AdmissionTest.kt","changed\n"],["feature/work/src/commonMain/kotlin/WorkModule.kt","changed\n"],["feature/work/swift/AppBridge/IosWorkExecutionAdapter.swift","changed\n"],["feature/work/build.gradle.kts","changed\n"]]
         for path, content in paths:
             with self.subTest(path=path):
                 self.write(path, content)
