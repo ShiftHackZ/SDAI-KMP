@@ -241,7 +241,15 @@ jobs:
                 */src/*Test*/*|*/src/test*/*)
                   ;;
                 *.kt|*.kts|*.swift|*.toml|*.properties|*.pbxproj|*.plist|*.entitlements|*.xml)
-                  if ! git diff --quiet --no-renames -G 'IosWork|WorkActivity|GenerationActivity|feature[/:]work|[Bb]ackgroundTaskManager|[Bb]ackgroundWorkObserver|[Mm]odelDownloadManager|providerSelectionRevision|BGTask|BackgroundTasks|NSSupportsLiveActivities|background-tasks|\.work\.\*|notification_download_|notification_(running|finish|fail|cancel)_|generation_background_gpu|kotlin[x-]?[._-]?coroutines|koin|kotlin[[:space:]]*=|kotlin\.multiplatform|iosSimulatorArm64|iosArm64' "$base" "$head" -- "$path"; then
+                  has_work_reference=false
+                  if ! git diff --quiet --no-renames -G 'IosWork|WorkActivity|GenerationActivity|feature[/:]work|[Bb]ackgroundTaskManager|[Bb]ackgroundWorkObserver|[Bb]ackgroundWorkModule|[Mm]odelDownloadManager|providerSelectionRevision|BGTask|BackgroundTasks|NSSupportsLiveActivities|background-tasks|\.work\.\*|notification_download_|notification_(running|finish|fail|cancel)_|generation_background_gpu' "$base" "$head" -- "$path"; then
+                    has_work_reference=true
+                  elif [[ "$path" == *.gradle.kts || "$path" == gradle/* || "$path" == gradle.properties || "$path" == build-logic/* ]] &&
+                       ! git diff --quiet --no-renames -G 'kotlin[x-]?[._-]?coroutines|koin|kotlin[[:space:]]*=|kotlin\.multiplatform|iosSimulatorArm64|iosArm64' "$base" "$head" -- "$path"; then
+                    # Shared dependency changes matter; unrelated source-level Koin calls do not.
+                    has_work_reference=true
+                  fi
+                  if [[ "$has_work_reference" == true ]]; then
                     has_ios_work_changes=true
                     printf '%s\n' "$path (changed iOS work integration)" >> "$reasons"
                   fi

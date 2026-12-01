@@ -110,6 +110,48 @@ class IosWorkChangeDetectionTests(unittest.TestCase):
         # Then
         self.assertEqual("has-ios-work-changes=false", output)
 
+    def test_given_iap_wiring_when_shared_koin_calls_change_expected_background_work_checks_skipped(self):
+        for path, original, changed in (
+            (
+                "app/ios/iosApp/AIStableDiffusionIOSApp.swift",
+                "IosWorkExecutionModuleKt.installIosWorkExecution(koin: koin)\n",
+                "IosIapRuntimeModuleKt.installIosIapRuntime(koin: koin, runtime: StoreKitIapRuntime())\n"
+                "IosWorkExecutionModuleKt.installIosWorkExecution(koin: koin)\n",
+            ),
+            (
+                "presentation/app/src/commonMain/kotlin/com/example/AiSdAppRoutes.kt",
+                "DonateScreen(router = router)\n",
+                "DonateScreen(tabs = koin.get(donateTabsQualifier), router = router)\n",
+            ),
+        ):
+            with self.subTest(path=path):
+                # Given
+                self.write(path, original)
+                self.base = self.commit()
+                self.write(path, changed)
+                self.commit()
+                # When
+                output, _ = self.detect()
+                # Then
+                self.assertEqual("has-ios-work-changes=false", output)
+
+    def test_given_shared_koin_dependency_when_version_or_wiring_changes_expected_background_work_checks_run(self):
+        for path, original, changed in (
+            ("gradle/libs.versions.toml", 'koin = "4.1"\n', 'koin = "4.2"\n'),
+            ("feature/work/build.gradle.kts", "", "implementation(libs.koin.core)\n"),
+            ("presentation/app/build.gradle.kts", "implementation(libs.koin.core)\n", ""),
+        ):
+            with self.subTest(path=path):
+                # Given
+                self.write(path, original)
+                self.base = self.commit()
+                self.write(path, changed)
+                self.commit()
+                # When
+                output, _ = self.detect()
+                # Then
+                self.assertEqual("has-ios-work-changes=true", output)
+
     def test_given_ios_and_shared_work_sources_when_the_range_is_checked_expected_native_work_tests_run(self):
         # Given
         paths = [["feature/work/src/iosMain/kotlin/ModelDownloadManagerImpl.kt","changed\n"],["feature/work/src/iosTest/kotlin/AdmissionTest.kt","changed\n"],["feature/work/src/commonMain/kotlin/WorkModule.kt","changed\n"],["feature/work/swift/AppBridge/IosWorkExecutionAdapter.swift","changed\n"],["feature/work/build.gradle.kts","changed\n"]]
@@ -138,7 +180,7 @@ class IosWorkChangeDetectionTests(unittest.TestCase):
 
     def test_given_related_native_and_shared_integrations_when_the_range_is_checked_expected_native_work_tests_run(self):
         # Given
-        paths = [["app/ios/iosApp/AIStableDiffusionIOSApp.swift","installIosWorkExecution(koin)\n"],["app/ios/iosApp.xcodeproj/project.pbxproj","feature/work/swift/WorkActivity.swift\n"],["app/ios/iosApp/Info.plist","NSSupportsLiveActivities\n"],["app/ios/iosApp/iosApp.entitlements","com.apple.developer.background-tasks.continued-processing.gpu\n"],["presentation/generation/src/commonMain/kotlin/Handler.kt","BackgroundTaskManager.schedule()\n"],["core/localization/src/androidMain/res/values/strings.xml","<string name=\"notification_download_cancel_title\">Canceled</string>\n"],["gradle/libs.versions.toml","kotlinx-coroutines = \"1.11\"\n"],["build-logic/src/main/kotlin/KmpPlugin.kt","iosSimulatorArm64()\n"]]
+        paths = [["app/ios/iosApp/AIStableDiffusionIOSApp.swift","installIosWorkExecution(koin)\n"],["app/ios/iosApp.xcodeproj/project.pbxproj","feature/work/swift/WorkActivity.swift\n"],["app/ios/iosApp/Info.plist","NSSupportsLiveActivities\n"],["app/ios/iosApp/iosApp.entitlements","com.apple.developer.background-tasks.continued-processing.gpu\n"],["presentation/generation/src/commonMain/kotlin/Handler.kt","BackgroundTaskManager.schedule()\n"],["presentation/app/src/commonMain/kotlin/KoinBootstrap.kt","backgroundWorkModule,\n"],["core/localization/src/androidMain/res/values/strings.xml","<string name=\"notification_download_cancel_title\">Canceled</string>\n"],["gradle/libs.versions.toml","kotlinx-coroutines = \"1.11\"\n"],["build-logic/src/main/kotlin/KmpPlugin.kt","iosSimulatorArm64()\n"]]
         for path, content in paths:
             with self.subTest(path=path):
                 self.write(path, content)
