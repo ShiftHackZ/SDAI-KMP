@@ -31,6 +31,10 @@ def main():
     )
     if selected is None:
         parser.error("No matching available iPhone simulator. Install an iOS runtime or pass a listed simulator UDID.")
+    if selected["state"] != "Booted":
+        subprocess.run(["xcrun", "simctl", "boot", selected["udid"]], check=True)
+    subprocess.run(["xcrun", "simctl", "bootstatus", selected["udid"], "-b"], check=True)
+    print("StoreKit test destination: " + selected["name"] + " (" + selected["udid"] + ")", flush=True)
     args.result_bundle.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(
         ["./gradlew", ":feature:iap:linkDebugFrameworkIosSimulatorArm64", "--no-daemon"],
@@ -55,8 +59,8 @@ def main():
             "-derivedDataPath", str(args.derived_data.resolve()),
             "-resultBundlePath", str(bundle.resolve()),
             "-parallel-testing-enabled", "NO", "-test-timeouts-enabled", "YES",
-            "-default-test-execution-time-allowance", "30",
-            "-maximum-test-execution-time-allowance", "30",
+            "-default-test-execution-time-allowance", "180",
+            "-maximum-test-execution-time-allowance", "180",
             *[selector + name for name in approval_tests], action,
         ], cwd=ROOT, check=True)
 

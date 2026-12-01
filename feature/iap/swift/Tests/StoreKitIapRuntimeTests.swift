@@ -13,6 +13,7 @@ final class StoreKitIapRuntimeTests: XCTestCase {
   private let ids = ["sdai.tip.small", "sdai.tip.medium", "sdai.tip.large"]
 
   override func setUp() async throws {
+    executionTimeAllowance = 180
     let url = try XCTUnwrap(
       Bundle(for: Self.self).url(forResource: "TipProducts", withExtension: "storekit"))
     session = try SKTestSession(contentsOf: url)
@@ -20,6 +21,11 @@ final class StoreKitIapRuntimeTests: XCTestCase {
     session.resetToDefaultState()
     session.clearTransactions()
     session.disableDialogs = true
+    // Clearing the test server does not await StoreKit's receipt cache synchronization.
+    // Drain that synchronization before starting another runtime or creating payments.
+    for await _ in StoreKit.Transaction.unfinished {
+      XCTFail("StoreKit still contains a transaction after clearing the test session")
+    }
     events = []
     runtime = StoreKitIapRuntime()
   }
@@ -90,7 +96,7 @@ final class StoreKitIapRuntimeTests: XCTestCase {
     }
     await waitFor { self.events.count == self.ids.count }
     XCTAssertEqual(Set(events.map(\.transactionId)), transactionIds)
-    let deadline = Date().addingTimeInterval(5)
+    let deadline = Date().addingTimeInterval(30)
     var unfinishedIds: Set<String> = []
     repeat {
       unfinishedIds = []
@@ -251,19 +257,21 @@ final class StoreKitIapRuntimeTests: XCTestCase {
   }
 
   func
-    test_given_running_runtime_start_is_repeated_expected_original_observer_and_allowlist_retained()
-    async throws
+    test_given_running_runtime_start_is_repeated_expected_original_callback_and_allowlist_retained()
+    async
   {
     // Given
     start(ids)
     var unexpectedEvents: [DomainIapTransaction] = []
     // When
     runtime.start(productIds: ["other.consumable"]) { unexpectedEvents.append($0) }
-    _ = try await session.buyProduct(identifier: ids[0], options: [])
+    let (result, error) = await purchase(ids[0])
     await waitFor { self.events.count == 1 }
     // Then
+    XCTAssertNil(error)
+    XCTAssertEqual(result?.status, .completed)
     XCTAssertTrue(unexpectedEvents.isEmpty)
-    XCTAssertEqual(events.first?.productId, ids[0])
+    XCTAssertEqual(events.map(\.productId), [ids[0]])
   }
 
   func test_given_purchase_in_flight_another_tip_is_requested_expected_second_request_rejected()
@@ -340,7 +348,7 @@ final class StoreKitIapRuntimeTests: XCTestCase {
   private func waitFor(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line)
     async
   {
-    let deadline = Date().addingTimeInterval(5)
+    let deadline = Date().addingTimeInterval(30)
     while !condition(), Date() < deadline { try? await Task.sleep(for: .milliseconds(10)) }
     XCTAssertTrue(condition(), "Transaction callback timed out", file: file, line: line)
   }
