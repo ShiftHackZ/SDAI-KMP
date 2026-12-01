@@ -93,9 +93,26 @@ class IosWorkChangeDetectionTests(unittest.TestCase):
         # Then
         self.assertEqual("has-ios-work-changes=false", output)
 
+    def test_given_iap_sources_when_range_checked_expected_native_work_tests_skipped(self):
+        # Given
+        for path in (
+            "feature/iap/src/iosMain/kotlin/IosIapGateway.kt",
+            "presentation/donate/src/commonMain/kotlin/TipJarScreen.kt",
+            "domain/src/commonMain/kotlin/com/example/entity/IapPurchaseStatus.kt",
+            "domain/src/commonMain/kotlin/com/example/entity/TipProducts.kt",
+            "domain/src/commonMain/kotlin/com/example/gateway/IapGateway.kt",
+            "domain/src/commonMain/kotlin/com/example/usecase/donate/PurchaseTipUseCaseImpl.kt",
+        ):
+            self.write(path, "changed\n")
+        self.commit()
+        # When
+        output, _ = self.detect()
+        # Then
+        self.assertEqual("has-ios-work-changes=false", output)
+
     def test_given_ios_and_shared_work_sources_when_the_range_is_checked_expected_native_work_tests_run(self):
         # Given
-        paths = [["presentation/donate/src/commonMain/kotlin/DonateScreen.kt","changed\n"],["presentation/donate/build.gradle.kts","changed\n"],["presentation/donate/src/iosMain/kotlin/DonateScreenTabs.kt","changed\n"],["presentation/donate/src/iosTest/kotlin/IosDiModuleTest.kt","changed\n"],["feature/iap/src/iosMain/kotlin/IosIapGateway.kt","changed\n"],["feature/iap/swift/AppBridge/StoreKitIapRuntime.swift","changed\n"],["domain/src/commonMain/kotlin/com/example/gateway/IapGateway.kt","changed\n"],["domain/src/commonMain/kotlin/com/example/usecase/donate/PurchaseTipUseCase.kt","changed\n"],["feature/work/src/iosMain/kotlin/ModelDownloadManagerImpl.kt","changed\n"],["feature/work/src/iosTest/kotlin/AdmissionTest.kt","changed\n"],["feature/work/src/commonMain/kotlin/WorkModule.kt","changed\n"],["feature/work/swift/AppBridge/IosWorkExecutionAdapter.swift","changed\n"],["feature/work/build.gradle.kts","changed\n"]]
+        paths = [["feature/work/src/iosMain/kotlin/ModelDownloadManagerImpl.kt","changed\n"],["feature/work/src/iosTest/kotlin/AdmissionTest.kt","changed\n"],["feature/work/src/commonMain/kotlin/WorkModule.kt","changed\n"],["feature/work/swift/AppBridge/IosWorkExecutionAdapter.swift","changed\n"],["feature/work/build.gradle.kts","changed\n"]]
         for path, content in paths:
             with self.subTest(path=path):
                 self.write(path, content)

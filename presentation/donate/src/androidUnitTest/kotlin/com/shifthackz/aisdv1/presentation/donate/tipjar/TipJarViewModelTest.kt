@@ -24,6 +24,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.lifecycle.ViewModelStore
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TipJarViewModelTest {
@@ -38,6 +39,141 @@ class TipJarViewModelTest {
         coEvery { products() } returns Result.success(listOf(product))
         every { observe() } returns events
     }
+
+    @Test
+    fun `given tip screen removed during purchase, owner is cleared, expected waiter and transaction subscription released`() =
+        runTest(dispatcher) {
+            // Given
+            val pending = CompletableDeferred<Result<IapPurchaseResult>>()
+            var hasCancelled = false
+            coEvery { purchase(product.productId) } coAnswers {
+                try {
+                    pending.await()
+                } finally {
+                    hasCancelled = true
+                }
+            }
+            val model = model()
+            val owner = ViewModelStore().apply { put("tip", model) }
+            advanceUntilIdle()
+            model.processIntent(TipJarIntent.Purchase(product.productId))
+            runCurrent()
+            assertEquals(1, events.subscriptionCount.value)
+
+            // When
+            owner.clear()
+            runCurrent()
+
+            // Then
+            assertTrue(hasCancelled)
+            assertEquals(0, events.subscriptionCount.value)
+            assertFalse(model.state.value.hasCompletedTip)
+        }
+
+    @Test
+    fun `given tip catalog still loading, purchase and repeated retry arrive, expected no payment and one discovery`() =
+        runTest(dispatcher) {
+            // Given
+            val pending = CompletableDeferred<Result<List<IapProduct>>>()
+            coEvery { products() } coAnswers { pending.await() }
+            val model = model()
+            runCurrent()
+
+            // When
+            model.processIntent(TipJarIntent.Purchase(product.productId))
+            repeat(3) { model.processIntent(TipJarIntent.Retry) }
+            runCurrent()
+
+            // Then
+            coVerify(exactly = 0) { purchase(any()) }
+            coVerify(exactly = 1) { products() }
+            assertTrue(model.state.value.isLoading)
+            assertFalse(model.state.value.isPurchasing)
+            pending.complete(Result.success(emptyList()))
+            advanceUntilIdle()
+            assertFalse(model.state.value.isLoading)
+            assertFalse(model.state.value.hasError)
+        }
+
+    @Test
+    fun `given loaded tip catalog, store returns unsupported purchase, expected recoverable error without acknowledgement`() =
+        runTest(dispatcher) {
+            // Given
+            coEvery { purchase(product.productId) } returns Result.success(
+                IapPurchaseResult(
+                    IapPurchaseStatus.UNSUPPORTED,
+                    product.productId
+                )
+            )
+            val model = model()
+            advanceUntilIdle()
+
+            // When
+            model.processIntent(TipJarIntent.Purchase(product.productId))
+            advanceUntilIdle()
+
+            // Then
+            assertTrue(model.state.value.hasError)
+            assertFalse(model.state.value.hasCompletedTip)
+            assertFalse(model.state.value.hasPendingNotice)
+            assertFalse(model.state.value.isPurchasing)
+            assertEquals(listOf(product), model.state.value.products)
+        }
+
+    @Test
+    fun `given failed payment, verified later transaction arrives, expected error cleared and thanks displayed`() =
+        runTest(dispatcher) {
+            // Given
+            coEvery { purchase(product.productId) } returns Result.failure(IllegalStateException("Connection lost"))
+            val model = model()
+            advanceUntilIdle()
+            model.processIntent(TipJarIntent.Purchase(product.productId))
+            advanceUntilIdle()
+            assertTrue(model.state.value.hasError)
+
+            // When
+            events.emit(IapTransaction(product.productId, "settled-later"))
+            runCurrent()
+
+            // Then
+            assertFalse(model.state.value.hasError)
+            assertTrue(model.state.value.hasCompletedTip)
+            assertFalse(model.state.value.isPurchasing)
+        }
+
+    @Test
+    fun `given successive tips, each direct result has a unique transaction, expected thanks for both repeat purchases`() =
+        runTest(dispatcher) {
+            // Given
+            coEvery { purchase(product.productId) } returnsMany listOf(
+                Result.success(
+                    IapPurchaseResult(
+                        IapPurchaseStatus.COMPLETED,
+                        product.productId,
+                        "first"
+                    )
+                ),
+                Result.success(
+                    IapPurchaseResult(
+                        IapPurchaseStatus.COMPLETED,
+                        product.productId,
+                        "second"
+                    )
+                ),
+            )
+            val model = model()
+            advanceUntilIdle()
+
+            // When
+            repeat(2) {
+                model.processIntent(TipJarIntent.Purchase(product.productId))
+                advanceUntilIdle()
+                // Then
+                assertTrue(model.state.value.hasCompletedTip)
+                assertFalse(model.state.value.isPurchasing)
+            }
+            coVerify(exactly = 2) { purchase(product.productId) }
+        }
 
     @Test
     fun `given tip jar, products load, expected store metadata and loading completed`() =

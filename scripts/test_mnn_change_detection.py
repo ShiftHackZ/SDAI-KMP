@@ -140,7 +140,7 @@ class MnnChangeDetectionTests(unittest.TestCase):
                 self.assertEqual("has-mnn-changes=true", output)
                 self.assertIn(path + " (MNN-owned file)", summary)
 
-    def test_given_iap_swift_source_when_only_body_changes_expected_native_jobs_run(self):
+    def test_given_iap_swift_source_when_only_body_changes_expected_mnn_jobs_skipped(self):
         # Given
         path = "feature/iap/swift/AppBridge/StoreKitIapRuntime.swift"
         self.write(path, "class StoreKitIapRuntime {\n  let count = 1\n}\n")
@@ -150,10 +150,10 @@ class MnnChangeDetectionTests(unittest.TestCase):
         # When
         output, summary = self.detect()
         # Then
-        self.assertEqual("has-mnn-changes=true", output)
-        self.assertIn("IAP native integration source", summary)
+        self.assertEqual("has-mnn-changes=false", output)
+        self.assertNotIn("IAP native integration source", summary)
 
-    def test_given_iap_kotlin_and_domain_api_when_body_changes_expected_native_jobs_run(self):
+    def test_given_iap_kotlin_and_domain_api_when_body_changes_expected_mnn_jobs_skipped(self):
         # Given
         paths = (
             "feature/iap/src/iosMain/kotlin/com/example/IosIapRuntime.kt",
@@ -173,9 +173,9 @@ class MnnChangeDetectionTests(unittest.TestCase):
                 # When
                 output, _ = self.detect()
                 # Then
-                self.assertEqual("has-mnn-changes=true", output)
+                self.assertEqual("has-mnn-changes=false", output)
 
-    def test_given_iap_host_wiring_when_native_reference_changes_expected_native_jobs_run(self):
+    def test_given_iap_host_wiring_when_native_reference_changes_expected_mnn_jobs_skipped(self):
         # Given
         sources = (
             ("app/ios/iosApp/AIStableDiffusionIOSApp.swift", "installIosIapRuntime(koin)\n"),
@@ -194,8 +194,8 @@ class MnnChangeDetectionTests(unittest.TestCase):
                 # When
                 output, summary = self.detect()
                 # Then
-                self.assertEqual("has-mnn-changes=true", output)
-                self.assertIn("changed native reference", summary)
+                self.assertEqual("has-mnn-changes=false", output)
+                self.assertNotIn("changed MNN reference", summary)
 
     def test_given_mnn_production_file_when_body_changes_without_name_expected_native_jobs_run(self):
         # Given
@@ -215,7 +215,7 @@ class MnnChangeDetectionTests(unittest.TestCase):
         output, summary = self.detect()
         # Then
         self.assertEqual("has-mnn-changes=true", output)
-        self.assertIn("changed native reference", summary)
+        self.assertIn("changed MNN reference", summary)
 
     def test_given_mnn_library_when_version_changes_expected_native_jobs_run(self):
         # Given
@@ -227,7 +227,7 @@ class MnnChangeDetectionTests(unittest.TestCase):
         output, summary = self.detect()
         # Then
         self.assertEqual("has-mnn-changes=true", output)
-        self.assertIn("gradle/libs.versions.toml (changed native reference)", summary)
+        self.assertIn("gradle/libs.versions.toml (changed MNN reference)", summary)
 
     def test_given_mnn_linkage_when_removed_expected_native_jobs_run(self):
         # Given

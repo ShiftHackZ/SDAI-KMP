@@ -13,11 +13,31 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.shifthackz.aisdv1.core.mvi.MviIntent
+import io.mockk.coVerify
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SupportersViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val fetch = mockk<FetchSupportersUseCase>()
+
+    @Test
+    fun `given supporters tab, unsupported intent is received, expected loaded acknowledgements and no additional fetch`() =
+        runTest(dispatcher) {
+            // Given
+            coEvery { fetch() } returns mockSupporters
+            val model = model()
+            advanceUntilIdle()
+            val loaded = model.state.value
+
+            // When
+            model.processIntent(object : MviIntent {})
+            advanceUntilIdle()
+
+            // Then
+            assertEquals(loaded, model.state.value)
+            coVerify(exactly = 1) { fetch() }
+        }
 
     @Test
     fun `given supporters tab, initial fetch succeeds, expected returned acknowledgements and loading complete`() =
