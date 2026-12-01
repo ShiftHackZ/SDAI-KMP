@@ -35,11 +35,6 @@ abstract class BaseMviViewModel<S : MviState, I : MviIntent, E : MviEffect>(
     override val diagnostics: UiDiagnostics,
     diagnosticScreen: UiDiagnosticScreen,
     initialState: S,
-    /**
-     * Exposes the `effectDispatcher` value used by the SDAI core UI layer.
-     *
-     * @author Dmitriy Moroz
-     */
     private val effectDispatcher: CoroutineDispatcher,
 ) : ViewModel(), MviViewModel<S, I, E> {
     override val diagnosticOwner = diagnostics.register(diagnosticScreen)
