@@ -519,7 +519,6 @@
     <string name="donate_title_thanks">Спасибо этим замечательным людям за поддержку ❤</string>
     <string name="donate_bs_title">SDAI — это приложение с открытым исходным кодом, которое:</string>
     <string name="donate_bs_sub_title">• Предоставляет Вам возможность создавать изображения с помощью ИИ;\n• Предоставляет Вам свободу выбора провайдера генерации;\n• Нет рекламы, телеметрии, не шпионит за Вами;\n• ПО с открытым исходным кодом;\n• Вы можете использовать его бесплатно.</string>
-    <string name="donate_bs_ending">Если программа стала Вам полезной, спасибо за поддержку проекта и помощь в его развитии.</string>
 
     <string name="permission_storage">Хранилище</string>
     <string name="permission_notifications">Push уведомления</string>
@@ -953,7 +952,7 @@
     <string name="upscaler_continue">Продолжить</string>
     <string name="upscaler_scale_factor">Масштаб</string>
     <string name="donate_options_title">Способы поддержки</string>
-    <string name="donate_network_notice">Выберите именно ту сеть, которая указана ниже. Разные сети могут иметь одинаковый адрес.</string>
+    <string name="donate_network_label">Сеть: %1$s</string>
     <string name="donate_copy_address">Копировать адрес</string>
     <string name="donate_address_copied">Адрес скопирован</string>
     <string name="donate_options_error">Не удалось загрузить способы поддержки.</string>
@@ -963,7 +962,7 @@
     <string name="donate_cached">Показаны сохранённые способы поддержки. Не удалось загрузить актуальные.</string>
     <string name="settings_item_music_break">Музыкальная пауза</string>
     <string name="settings_help_music_break">Посмотрите клип SDAI от D10G3N на YouTube.</string>
-    <string name="donate_tip_explanation">Поддержите разработку добровольными чаевыми. Все функции доступны без оплаты.</string>
+    <string name="donate_support_explanation">Пожертвования помогают развивать SDAI. Все функции доступны и без пожертвований.</string>
     <string name="donate_tip_unavailable">Покупки для поддержки сейчас недоступны.</string>
     <string name="donate_tip_error">Магазин не смог выполнить запрос. Попробуйте ещё раз.</string>
     <string name="donate_tip_pending">Ваш запрос на поддержку отправлен в Apple.</string>

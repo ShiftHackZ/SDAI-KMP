@@ -23,7 +23,6 @@ import com.shifthackz.aisdv1.core.localization.Localization
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,33 +108,6 @@ class DonateContainerTest {
 
         // Then
         assertEquals(1, backCount)
-    }
-
-    @Test
-    fun `given tip jar and supporters tab set, container composes pages, expected external tab is never composed`() {
-        // Given
-        val composed = mutableSetOf<DonateScreenTab>()
-        val iosTabs = setOf(DonateScreenTab.TIP_JAR, DonateScreenTab.SUPPORTERS)
-
-        // When
-        compose.setContent {
-            MaterialTheme {
-                DonateScreenContent(
-                    iosTabs,
-                    DonateScreenTab.TIP_JAR,
-                    donateScreenStrings(),
-                    {},
-                    {}) { tab, _, _ ->
-                    composed += tab
-                    Text(tab.name)
-                }
-            }
-        }
-        compose.waitForIdle()
-
-        // Then
-        assertEquals(iosTabs, composed)
-        assertFalse(DonateScreenTab.DONATION_OPTIONS in composed)
     }
 
     private fun render() {

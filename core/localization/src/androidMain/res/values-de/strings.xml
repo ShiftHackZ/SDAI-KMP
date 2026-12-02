@@ -556,7 +556,6 @@
     <string name="donate_title_thanks">Vielen Dank an diese großartigen Unterstützer ❤</string>
     <string name="donate_bs_title">SDAI ist eine Open-Source-Anwendung, die:</string>
     <string name="donate_bs_sub_title">• dir ermöglicht, mit KI Bilder zu erstellen;\n• dir die freie Wahl deines Generierungsanbieters lässt;\n• keine Werbung oder Telemetrie enthält und dich nicht ausspioniert;\n• quelloffen ist;\n• kostenlos genutzt werden kann.</string>
-    <string name="donate_bs_ending">Wenn du diese Software nützlich findest, vielen Dank für deine Unterstützung und dafür, dass du zum Fortbestand des Projekts beiträgst.</string>
 
     <string name="permission_storage">Speicher</string>
     <string name="permission_notifications">Benachrichtigungen</string>
@@ -990,7 +989,7 @@
     <string name="upscaler_continue">Weiter</string>
     <string name="upscaler_scale_factor">Skalierungsfaktor</string>
     <string name="donate_options_title">Unterstützungsmöglichkeiten</string>
-    <string name="donate_network_notice">Wähle genau das unten angegebene Netzwerk. Dieselbe Adresse kann in mehreren Netzwerken verwendet werden.</string>
+    <string name="donate_network_label">Netzwerk: %1$s</string>
     <string name="donate_copy_address">Adresse kopieren</string>
     <string name="donate_address_copied">Adresse kopiert</string>
     <string name="donate_options_error">Spendenmöglichkeiten konnten nicht geladen werden.</string>
@@ -1000,7 +999,7 @@
     <string name="donate_cached">Gespeicherte Spendenoptionen werden angezeigt. Die aktuellen Optionen sind nicht verfügbar.</string>
     <string name="settings_item_music_break">Musikpause</string>
     <string name="settings_help_music_break">Sieh dir das SDAI-Musikvideo von D10G3N auf YouTube an.</string>
-    <string name="donate_tip_explanation">Unterstütze die Entwicklung mit einem freiwilligen Trinkgeld. Alle Funktionen bleiben ohne Trinkgeld verfügbar.</string>
+    <string name="donate_support_explanation">Spenden helfen dabei, SDAI weiterzuentwickeln. Alle Funktionen bleiben auch ohne Spende verfügbar.</string>
     <string name="donate_tip_unavailable">Unterstützungskäufe sind derzeit nicht verfügbar.</string>
     <string name="donate_tip_error">Der Store konnte diese Anfrage nicht abschließen. Bitte versuche es erneut.</string>
     <string name="donate_tip_pending">Deine Unterstützungsanfrage wurde an Apple gesendet.</string>

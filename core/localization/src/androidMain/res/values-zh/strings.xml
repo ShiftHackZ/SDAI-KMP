@@ -571,7 +571,6 @@
     <string name="donate_title_thanks">感谢这些了不起的人们提供的支持 ❤</string>
     <string name="donate_bs_title">SDAI 是一款开源应用程序，它：</string>
     <string name="donate_bs_sub_title">• 让您使用 AI 创建图像；\n• 让您自由选择生成供应商；\n• 无广告、无遥测，无监控；\n• 是一款开源软件；\n• 欢迎您免费使用。</string>
-    <string name="donate_bs_ending">如果您觉得这个软件有价值，感谢您支持这个项目并帮助它继续发展。</string>
 
     <string name="permission_storage">存储</string>
     <string name="permission_notifications">通知</string>
@@ -1005,7 +1004,7 @@
     <string name="upscaler_continue">继续</string>
     <string name="upscaler_scale_factor">缩放倍数</string>
     <string name="donate_options_title">支持方式</string>
-    <string name="donate_network_notice">请选择下方标明的网络。不同网络可以使用相同的地址。</string>
+    <string name="donate_network_label">网络：%1$s</string>
     <string name="donate_copy_address">复制地址</string>
     <string name="donate_address_copied">地址已复制</string>
     <string name="donate_options_error">无法加载捐赠方式。</string>
@@ -1015,7 +1014,7 @@
     <string name="donate_cached">正在显示已保存的捐赠方式，暂时无法获取最新选项。</string>
     <string name="settings_item_music_break">音乐小憩</string>
     <string name="settings_help_music_break">在 YouTube 上观看 D10G3N 的 SDAI 音乐视频。</string>
-    <string name="donate_tip_explanation">通过自愿打赏支持开发。无需打赏也能使用所有功能。</string>
+    <string name="donate_support_explanation">捐赠有助于 SDAI 持续开发。无需捐赠即可使用所有功能。</string>
     <string name="donate_tip_unavailable">支持购买目前不可用。</string>
     <string name="donate_tip_error">商店无法完成此请求，请重试。</string>
     <string name="donate_tip_pending">您的支持请求已提交给 Apple。</string>

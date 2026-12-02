@@ -26,6 +26,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import androidx.lifecycle.ViewModelStore
 
+/**
+ * Checks catalog and purchase state transitions using the shared donation contracts.
+ *
+ * @author Dmitriy Moroz
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TipJarViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -431,6 +436,37 @@ class TipJarViewModelTest {
             assertTrue(model.state.value.hasError)
             assertFalse(model.state.value.hasCompletedTip)
             assertFalse(model.state.value.isPurchasing)
+        }
+
+    @Test
+    fun `given a loaded tip catalog, a retry fails and the next refresh returns partial prices, expected old choices retained only until successful refresh`() =
+        runTest(dispatcher) {
+            // Given
+            val model = model()
+            advanceUntilIdle()
+            val failure = CompletableDeferred<Result<List<IapProduct>>>()
+            coEvery { products() } coAnswers { failure.await() }
+            model.processIntent(TipJarIntent.Retry)
+            runCurrent()
+            assertTrue(model.state.value.isLoading)
+            assertEquals(listOf(product), model.state.value.products)
+
+            // When
+            failure.complete(Result.failure(IllegalStateException("Offline")))
+            advanceUntilIdle()
+            assertTrue(model.state.value.hasError)
+            assertEquals(listOf(product), model.state.value.products)
+            val medium = product.copy(productId = TipProducts.ids[1], formattedPrice = "269,99 UAH")
+            coEvery { products() } returns Result.success(listOf(medium))
+            model.processIntent(TipJarIntent.Retry)
+            advanceUntilIdle()
+            model.processIntent(TipJarIntent.Purchase(product.productId))
+
+            // Then
+            assertEquals(listOf(medium), model.state.value.products)
+            assertFalse(model.state.value.isLoading)
+            assertFalse(model.state.value.hasError)
+            coVerify(exactly = 0) { purchase(any()) }
         }
 
     private fun model() = TipJarViewModel(

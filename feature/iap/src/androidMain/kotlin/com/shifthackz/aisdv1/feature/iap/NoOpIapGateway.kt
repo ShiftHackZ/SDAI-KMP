@@ -8,7 +8,7 @@ import com.shifthackz.aisdv1.domain.gateway.IapGateway
 import kotlinx.coroutines.flow.emptyFlow
 
 /**
- * Leaves native billing unavailable on Android while preserving the shared API.
+ * Preserves the shared billing API for Android distributions without a store catalog.
  *
  * @author Dmitriy Moroz
  */

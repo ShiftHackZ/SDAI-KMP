@@ -519,7 +519,6 @@
     <string name="donate_title_thanks">Дякую цим чудовим людям за підтримку ❤</string>
     <string name="donate_bs_title">SDAI – це програма з відкритим кодом, яка:</string>
     <string name="donate_bs_sub_title">• Надає Вам можливість створювати зображення за допомогою ШІ;\n• Дає Вам свободу вибору постачальника генерації;\n• Не містить реклами, телеметрії та не шпигує за вами;\n• ПО з відкритим кодом;\n• Ви можете використовувати його безкоштовно.</string>
-    <string name="donate_bs_ending">Якщо програма була Вам корисна, дякую за підтримку проєкту та допомогу в його розвитку.</string>
 
     <string name="permission_storage">Сховище</string>
     <string name="permission_notifications">Push повідомлення</string>
@@ -953,7 +952,7 @@
     <string name="upscaler_continue">Продовжити</string>
     <string name="upscaler_scale_factor">Масштаб</string>
     <string name="donate_options_title">Способи підтримки</string>
-    <string name="donate_network_notice">Виберіть саме ту мережу, що вказана нижче. Різні мережі можуть мати однакову адресу.</string>
+    <string name="donate_network_label">Мережа: %1$s</string>
     <string name="donate_copy_address">Копіювати адресу</string>
     <string name="donate_address_copied">Адресу скопійовано</string>
     <string name="donate_options_error">Не вдалося завантажити способи підтримки.</string>
@@ -963,7 +962,7 @@
     <string name="donate_cached">Показано збережені способи підтримки. Не вдалося завантажити актуальні.</string>
     <string name="settings_item_music_break">Музична пауза</string>
     <string name="settings_help_music_break">Дивіться кліп SDAI від D10G3N на YouTube.</string>
-    <string name="donate_tip_explanation">Підтримайте розробку добровільними чайовими. Усі функції доступні без оплати.</string>
+    <string name="donate_support_explanation">Пожертви допомагають розвивати SDAI. Усі функції доступні й без пожертв.</string>
     <string name="donate_tip_unavailable">Покупки для підтримки наразі недоступні.</string>
     <string name="donate_tip_error">Магазин не зміг виконати запит. Спробуйте ще раз.</string>
     <string name="donate_tip_pending">Ваш запит на підтримку надіслано до Apple.</string>

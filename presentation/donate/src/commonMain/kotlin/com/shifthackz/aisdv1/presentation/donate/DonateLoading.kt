@@ -23,20 +23,27 @@ import com.shifthackz.aisdv1.core.extensions.shimmer
 import com.shifthackz.aisdv1.presentation.components.widget.surface.PlatformSurface
 
 /**
- * Reserves themed card space with the shared shimmer animation while a tab loads its first content.
+ * Selects the placeholder geometry for each independently loaded donation content group.
  *
- * @param tab Tab whose content geometry the placeholder collection reserves.
+ * @author Dmitriy Moroz
+ */
+internal enum class DonateLoadingStyle { DONATION_OPTIONS, TIP_JAR, SUPPORTERS }
+
+/**
+ * Reserves themed card space with the shared shimmer animation while a section loads its first content.
+ *
+ * @param style Content geometry that the placeholder collection reserves.
  * @param loadingDescription Localized loading announcement for the placeholder collection.
  * @param modifier Bounds of the loading collection.
  * @author Dmitriy Moroz
  */
 @Composable
 internal fun DonateLoading(
-    tab: DonateScreenTab,
+    style: DonateLoadingStyle,
     loadingDescription: String,
     modifier: Modifier = Modifier,
 ) {
-    val isSupporters = tab == DonateScreenTab.SUPPORTERS
+    val isSupporters = style == DonateLoadingStyle.SUPPORTERS
     Column(
         modifier = modifier.fillMaxWidth().semantics {
             contentDescription = loadingDescription
@@ -48,10 +55,10 @@ internal fun DonateLoading(
             PlatformSurface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(
-                    when (tab) {
-                        DonateScreenTab.SUPPORTERS -> 16.dp
-                        DonateScreenTab.DONATION_OPTIONS -> 20.dp
-                        DonateScreenTab.TIP_JAR -> 24.dp
+                    when (style) {
+                        DonateLoadingStyle.SUPPORTERS -> 16.dp
+                        DonateLoadingStyle.DONATION_OPTIONS -> 20.dp
+                        DonateLoadingStyle.TIP_JAR -> 24.dp
                     }
                 ),
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -60,7 +67,7 @@ internal fun DonateLoading(
                     Modifier.padding(if (isSupporters) 12.dp else 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (tab == DonateScreenTab.TIP_JAR) {
+                    if (style == DonateLoadingStyle.TIP_JAR) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.size(80.dp).clip(RoundedCornerShape(16.dp)).shimmer())
                             Column(
@@ -88,18 +95,18 @@ internal fun DonateLoading(
                                 .shimmer()
                         )
                     }
-                    if (tab == DonateScreenTab.DONATION_OPTIONS) {
+                    if (style == DonateLoadingStyle.DONATION_OPTIONS) {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             repeat(3) { Box(Modifier.size(28.dp).clip(CircleShape).shimmer()) }
                         }
                     }
-                    if (tab != DonateScreenTab.TIP_JAR) {
+                    if (style != DonateLoadingStyle.TIP_JAR) {
                         Box(
                             Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(8.dp))
                                 .shimmer()
                         )
                     }
-                    if (tab == DonateScreenTab.DONATION_OPTIONS) {
+                    if (style == DonateLoadingStyle.DONATION_OPTIONS) {
                         Box(
                             Modifier.fillMaxWidth(0.8f).height(18.dp).clip(RoundedCornerShape(8.dp))
                                 .shimmer()

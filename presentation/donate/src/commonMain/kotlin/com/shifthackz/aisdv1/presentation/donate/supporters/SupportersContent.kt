@@ -2,7 +2,7 @@ package com.shifthackz.aisdv1.presentation.donate.supporters
 
 import com.shifthackz.aisdv1.presentation.donate.DonateLoading
 import com.shifthackz.aisdv1.presentation.donate.DonatePage
-import com.shifthackz.aisdv1.presentation.donate.DonateScreenTab
+import com.shifthackz.aisdv1.presentation.donate.DonateLoadingStyle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -38,7 +38,7 @@ internal fun SupportersContent(
         if (state.isLoadingSupporters) {
             item(key = "supporters-loading") {
                 DonateLoading(
-                    tab = DonateScreenTab.SUPPORTERS,
+                    style = DonateLoadingStyle.SUPPORTERS,
                     loadingDescription = strings.loading
                 )
             }

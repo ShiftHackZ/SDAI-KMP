@@ -2,11 +2,8 @@ package com.shifthackz.aisdv1.presentation.donate.options
 
 import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -23,6 +20,7 @@ import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.DonationAsset
 import com.shifthackz.aisdv1.domain.entity.DonationGroup
 import com.shifthackz.aisdv1.domain.entity.DonationOption
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportContent
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -152,7 +150,8 @@ class DonationOptionsContentTest {
         // Then
         assertEquals(listOf(DonationOptionsIntent.SelectOption("wallet")), intents)
         compose.onNodeWithText("BTC").assertIsDisplayed()
-        compose.onNodeWithText("Bitcoin network").assertIsDisplayed()
+        compose.onNodeWithText(Localization.string("donate_network_label", group.network))
+            .assertIsDisplayed()
     }
 
     @Test
@@ -170,7 +169,7 @@ class DonationOptionsContentTest {
                     group.copy(
                         network = "",
                         options = listOf(link)
-                    ), donationOptionsStrings(), { intents += it })
+                    ), { intents += it })
             }
         }
         // When
@@ -225,14 +224,14 @@ class DonationOptionsContentTest {
     private fun render(state: DonationOptionsState) {
         compose.setContent {
             MaterialTheme {
-                Box(Modifier.fillMaxSize()) {
-                    DonationOptionsContent(
-                        state,
-                        donationOptionsStrings(),
-                        rememberLazyListState(),
-                        true,
-                        { intents += it })
-                }
+                WaysToSupportContent(
+                    tips = null,
+                    options = state,
+                    listState = rememberLazyListState(),
+                    canReportToolbarScroll = true,
+                    onTipIntent = {},
+                    onOptionsIntent = { intents += it },
+                )
             }
         }
     }

@@ -4,7 +4,9 @@ import com.shifthackz.aisdv1.presentation.donate.DonateScreenTab
 import com.shifthackz.aisdv1.presentation.donate.options.DonationOptionsViewModel
 import com.shifthackz.aisdv1.presentation.donate.supporters.SupportersViewModel
 import com.shifthackz.aisdv1.presentation.donate.tipjar.TipJarViewModel
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportSection
 import org.koin.core.qualifier.named
+import org.koin.core.scope.Scope
 import org.koin.dsl.module
 
 /**
@@ -15,20 +17,28 @@ import org.koin.dsl.module
 val donateTabsQualifier = named("DonateScreenTabs")
 
 /**
- * Declares independent tab factories and the distribution-selected tabs.
+ * Identifies the support mechanisms shown together in the Ways to support tab.
+ *
+ * @author Dmitriy Moroz
+ */
+internal val waysToSupportSectionsQualifier = named("WaysToSupportSections")
+
+/**
+ * Keeps pager navigation and independently loaded support sections separately configurable.
  *
  * @author Dmitriy Moroz
  */
 val donateViewModelModule = module {
-    single<Set<DonateScreenTab>>(donateTabsQualifier) { platformDonateScreenTabs }
+    single<Set<DonateScreenTab>>(donateTabsQualifier) { DonateScreenTab.entries.toSet() }
+    single<Set<WaysToSupportSection>>(waysToSupportSectionsQualifier) { platformWaysToSupportSections() }
     factory { DonationOptionsViewModel(get(), get(), get(), get()) }
     factory { SupportersViewModel(get(), get(), get()) }
     factory { TipJarViewModel(get(), get(), get(), get(), get()) }
 }
 
 /**
- * Supplies fixed platform tab declarations without a payment-mode flag.
+ * Selects the sections supported by the current platform and distribution.
  *
  * @author Dmitriy Moroz
  */
-internal expect val platformDonateScreenTabs: Set<DonateScreenTab>
+internal expect fun Scope.platformWaysToSupportSections(): Set<WaysToSupportSection>

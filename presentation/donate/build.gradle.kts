@@ -38,6 +38,7 @@ kotlin {
             implementation(libs.compose.animation)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
+            implementation(libs.koin.compose)
         }
 
         androidMain.dependencies {

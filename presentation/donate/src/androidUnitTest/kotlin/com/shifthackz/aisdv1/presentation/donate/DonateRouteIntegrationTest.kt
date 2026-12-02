@@ -7,14 +7,23 @@ import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import com.shifthackz.aisdv1.core.common.appbuild.BuildInfoProvider
+import com.shifthackz.aisdv1.core.common.appbuild.BuildType
 import com.shifthackz.aisdv1.core.common.links.LinksProvider
 import com.shifthackz.aisdv1.core.common.schedulers.DispatchersProvider
 import com.shifthackz.aisdv1.core.localization.Localization
@@ -27,6 +36,7 @@ import com.shifthackz.aisdv1.domain.entity.DonationOption
 import com.shifthackz.aisdv1.domain.usecase.donate.FetchOrGetDonationOptionsUseCase
 import com.shifthackz.aisdv1.domain.usecase.donate.FetchSupportersUseCase
 import com.shifthackz.aisdv1.presentation.donate.di.donateViewModelModule
+import com.shifthackz.aisdv1.presentation.donate.di.waysToSupportSectionsQualifier
 import io.mockk.coVerify
 import io.mockk.coEvery
 import io.mockk.every
@@ -40,11 +50,14 @@ import com.shifthackz.aisdv1.domain.usecase.donate.GetTipProductsUseCase
 import com.shifthackz.aisdv1.domain.usecase.donate.PurchaseTipUseCase
 import com.shifthackz.aisdv1.domain.usecase.donate.ObserveTipTransactionsUseCase
 import com.shifthackz.aisdv1.presentation.donate.options.DonationOptionsViewModel
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportSection
 import org.koin.mp.KoinPlatform.getKoin
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -74,6 +87,7 @@ class DonateRouteIntegrationTest {
     private val observeTips = mockk<ObserveTipTransactionsUseCase>()
     private val supporters = mockk<FetchSupportersUseCase>()
     private val router = mockk<DonateRouter>(relaxed = true)
+    private var buildType = BuildType.FULL
     private lateinit var previousLanguage: String
     private val group = DonationGroup(
         "network", "Bitcoin", "Bitcoin network", true, listOf(
@@ -126,6 +140,11 @@ class DonateRouteIntegrationTest {
         every { observeTips() } returns emptyFlow()
         startKoin {
             modules(donateViewModelModule, module {
+                single<BuildInfoProvider> {
+                    object : BuildInfoProvider by BuildInfoProvider.stub {
+                        override val type = buildType
+                    }
+                }
                 single<UiDiagnostics> { mockk(relaxed = true) }
                 single<DispatchersProvider> {
                     object : DispatchersProvider {
@@ -240,14 +259,37 @@ class DonateRouteIntegrationTest {
         coVerify(exactly = 0) { getProducts() }
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test
-    fun `given tip jar and supporters tabs, submitted notice survives tab switches, expected retained tip state and no external ViewModel resolution`() {
+    fun `given a saved donation tab no longer available, the route restores, expected the first supported tab opens`() {
+        // Given
+        var configuredTabs = androidTabs
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { MaterialTheme { DonateScreen(configuredTabs, router) } }
+        compose.onNode(hasText(Localization.string("donate_supporters_tab")) and hasClickAction())
+            .performClick()
+        compose.waitForIdle()
+
+        // When
+        configuredTabs = setOf(DonateScreenTab.DONATION_OPTIONS)
+        restoration.emulateSavedInstanceStateRestore()
+
+        // Then
+        compose.onNodeWithText(Localization.string("donate_supporters_tab")).assertDoesNotExist()
+        compose.onNodeWithText(Localization.string("donate_support_explanation"))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `given tips only in Ways to support, a pending payment is followed by tab switches, expected retained tip state without loading backend options`() {
         // Given
         getKoin().loadModules(listOf(module {
+            single<Set<WaysToSupportSection>>(waysToSupportSectionsQualifier) {
+                setOf(WaysToSupportSection.TIP_JAR)
+            }
             factory<DonationOptionsViewModel> { error("External options must not be resolved") }
         }))
-        val iosTabs = setOf(DonateScreenTab.TIP_JAR, DonateScreenTab.SUPPORTERS)
-        compose.setContent { MaterialTheme { DonateScreen(iosTabs, router) } }
+        compose.setContent { MaterialTheme { DonateScreen(androidTabs, router) } }
         compose.onNodeWithText("€1.19").performScrollTo().performClick()
         compose.onNodeWithText(Localization.string("donate_tip_pending")).assertIsDisplayed()
 
@@ -267,4 +309,133 @@ class DonateRouteIntegrationTest {
         coVerify(exactly = 0) { options() }
     }
 
+    @Test
+    fun `given Play Ways to support, user scrolls from native tips to the backend catalog, expected both options in the same tab`() {
+        // Given
+        buildType = BuildType.PLAY
+        compose.setContent { MaterialTheme { DonateScreen(androidTabs, router) } }
+        compose.onNodeWithText("€1.19").assertIsDisplayed()
+
+        // When
+        val supportList =
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                    hasAnyDescendant(hasText("€1.19"))
+        compose.onNode(supportList).performScrollToNode(hasText("ExactCaseAddress"))
+
+        // Then
+        compose.onNodeWithText("ExactCaseAddress").assertIsDisplayed()
+        coVerify(exactly = 1) { getProducts() }
+        coVerify(exactly = 1) { options() }
+    }
+
+    @Test
+    fun `given Play Ways to support with tips loaded first, backend catalog resolves, expected one shimmer replaced by both catalogs`() {
+        // Given
+        buildType = BuildType.PLAY
+        val backend = CompletableDeferred<Result<DonationContent>>()
+        coEvery { options() } coAnswers { backend.await() }
+        compose.setContent { MaterialTheme { DonateScreen(androidTabs, router) } }
+        val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        compose.onAllNodes(progress).assertCountEquals(1)
+        compose.onNodeWithText(Localization.string("donate_support_explanation"))
+            .assertIsDisplayed()
+        compose.onNodeWithText("€1.19").assertDoesNotExist()
+
+        // When
+        backend.complete(Result.success(DonationContent(DonationCatalog(1, listOf(group)), false)))
+        compose.waitForIdle()
+
+        // Then
+        compose.onAllNodes(progress).assertCountEquals(0)
+        val tipBounds = compose.onNodeWithText("€1.19").fetchSemanticsNode().boundsInRoot
+        val networkBounds =
+            compose.onNodeWithText(Localization.string("donate_network_label", group.network))
+                .fetchSemanticsNode().boundsInRoot
+        assertTrue(tipBounds.bottom < networkBounds.top)
+    }
+
+    @Test
+    fun `given Play Ways to support with both catalogs failed, Retry is clicked, expected one banner retries both sources`() {
+        // Given
+        buildType = BuildType.PLAY
+        coEvery { getProducts() } returns Result.failure(IllegalStateException("Store unavailable"))
+        coEvery { options() } returns Result.failure(IllegalStateException("Backend unavailable"))
+        compose.setContent { MaterialTheme { DonateScreen(androidTabs, router) } }
+
+        // When
+        val retry = hasText(Localization.string("retry")) and hasClickAction()
+        compose.onAllNodes(retry).assertCountEquals(1)
+        compose.onNode(retry).performClick()
+
+        // Then
+        compose.onNodeWithText(Localization.string("donate_options_error")).assertIsDisplayed()
+        compose.onNodeWithText(Localization.string("donate_tip_error")).assertDoesNotExist()
+        coVerify(exactly = 2) { getProducts() }
+        coVerify(exactly = 2) { options() }
+    }
+
+    @Test
+    fun `given Play Ways to support with backend loaded first, store discovery fails, expected shimmer stops and retry targets only the store`() {
+        // Given
+        buildType = BuildType.PLAY
+        val store = CompletableDeferred<Result<List<IapProduct>>>()
+        coEvery { getProducts() } coAnswers { store.await() }
+        compose.setContent { MaterialTheme { DonateScreen(androidTabs, router) } }
+        val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        compose.onAllNodes(progress).assertCountEquals(1)
+        compose.onNodeWithText("ExactCaseAddress").assertDoesNotExist()
+
+        // When
+        store.complete(Result.failure(IllegalStateException("Store unavailable")))
+        compose.onNodeWithText(Localization.string("retry")).performClick()
+
+        // Then
+        compose.onAllNodes(progress).assertCountEquals(0)
+        compose.onNodeWithText(Localization.string("donate_tip_error")).assertIsDisplayed()
+        compose.onNodeWithText("ExactCaseAddress").performScrollTo().assertIsDisplayed()
+        coVerify(exactly = 2) { getProducts() }
+        coVerify(exactly = 1) { options() }
+    }
+
+    @Test
+    fun `given Play Ways to support with a backend failure, a store tip completes, expected acknowledgement and only the backend retries`() {
+        // Given
+        buildType = BuildType.PLAY
+        val tipId = TipProducts.ids.first()
+        coEvery { purchaseTip(tipId) } returns Result.success(
+            IapPurchaseResult(
+                IapPurchaseStatus.COMPLETED,
+                tipId,
+                "settled"
+            )
+        )
+        coEvery { options() } returns Result.failure(IllegalStateException("Backend unavailable"))
+        compose.setContent { MaterialTheme { DonateScreen(androidTabs, router) } }
+        compose.onNodeWithText("€1.19").performScrollTo().performClick()
+        compose.onNodeWithText(Localization.string("donate_tip_thanks"), substring = true)
+            .assertIsDisplayed()
+
+        // When
+        coEvery { options() } returns Result.success(
+            DonationContent(
+                DonationCatalog(
+                    1,
+                    listOf(group)
+                ), false
+            )
+        )
+        compose.onNodeWithText(Localization.string("retry")).performClick()
+
+        // Then
+        compose.onNodeWithText(Localization.string("donate_options_error"), substring = true)
+            .assertDoesNotExist()
+        compose.onNodeWithText(Localization.string("donate_tip_thanks")).assertIsDisplayed()
+        val list = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                hasAnyDescendant(hasText(Localization.string("donate_support_explanation")))
+        compose.onNode(list).performScrollToNode(hasText("ExactCaseAddress"))
+        compose.onNodeWithText("ExactCaseAddress").assertIsDisplayed()
+        coVerify(exactly = 2) { options() }
+        coVerify(exactly = 1) { getProducts() }
+        coVerify(exactly = 1) { purchaseTip(tipId) }
+    }
 }

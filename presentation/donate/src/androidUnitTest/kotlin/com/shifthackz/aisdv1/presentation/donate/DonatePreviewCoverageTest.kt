@@ -3,50 +3,43 @@ package com.shifthackz.aisdv1.presentation.donate
 import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
 
 import com.shifthackz.aisdv1.presentation.donate.preview.DonatePreviewParameterProvider
-import com.shifthackz.aisdv1.presentation.donate.preview.TipJarPreviewParameterProvider
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportSection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Keeps the preview picker representative of platform tab sets and loading, recovery and payment states.
+ * Keeps the preview picker representative of distribution catalogs and payment feedback.
  *
  * @author Dmitriy Moroz
  */
 class DonatePreviewCoverageTest {
     @Test
-    fun `given donation container previews, available tabs are inspected, expected platform configurations with valid selected content`() {
+    fun `given donation container previews, available support sections are inspected, expected all distribution configurations`() {
         // Given
         val cases = DonatePreviewParameterProvider().values.toList()
         // When
-        val store = cases.filter { DonateScreenTab.TIP_JAR in it.tabs }
-        val external = cases.filter { DonateScreenTab.DONATION_OPTIONS in it.tabs }
+        val store = cases.filter { it.sections == setOf(WaysToSupportSection.TIP_JAR) }
+        val external = cases.filter { it.sections == setOf(WaysToSupportSection.BACKEND_OPTIONS) }
         // Then
-        assertTrue(cases.all { it.tab in it.tabs })
         assertTrue(store.isNotEmpty())
         assertTrue(external.isNotEmpty())
-        assertTrue(store.all { DonateScreenTab.DONATION_OPTIONS !in it.tabs })
+        assertTrue(cases.any { it.sections == WaysToSupportSection.entries.toSet() })
         assertTrue(store.any { it.tab == DonateScreenTab.SUPPORTERS })
-        assertTrue(store.any { it.tab == DonateScreenTab.TIP_JAR && it.tips.hasError })
-        assertTrue(store.any { it.tab == DonateScreenTab.TIP_JAR && it.tips.isLoading })
-        assertTrue(store.any { it.tab == DonateScreenTab.TIP_JAR && it.tips.products.isNotEmpty() })
+        assertTrue(store.any { it.tab == DonateScreenTab.DONATION_OPTIONS && it.tips.hasError })
+        assertTrue(store.any { it.tab == DonateScreenTab.DONATION_OPTIONS && it.tips.isLoading })
+        assertTrue(store.any { it.tab == DonateScreenTab.DONATION_OPTIONS && it.tips.products.isNotEmpty() })
     }
 
     @Test
-    fun `given tip jar previews, named states are inspected, expected loading recovery and distinct payment feedback coverage`() {
+    fun `given iOS support previews, named states are inspected, expected loading recovery and distinct payment feedback coverage`() {
         // Given
-        val provider = TipJarPreviewParameterProvider()
-        val cases = provider.values.toList()
-        // When
-        val states = cases.map { it.state }
-        // Then
-        assertEquals(cases.size, cases.map { it.name }.distinct().size)
-        cases.forEachIndexed { index, scenario ->
-            assertEquals(
-                scenario.name,
-                provider.getDisplayName(index)
-            )
+        val cases = DonatePreviewParameterProvider().values.filter {
+            it.sections == setOf(WaysToSupportSection.TIP_JAR) && it.tab == DonateScreenTab.DONATION_OPTIONS
         }
+        // When
+        val states = cases.map { it.tips }.toList()
+        // Then
         assertTrue(states.any { it.isLoading && !it.hasError })
         assertTrue(states.any { it.isLoading && it.hasError })
         assertTrue(states.any { !it.isLoading && !it.hasError && it.products.isEmpty() })
@@ -56,6 +49,24 @@ class DonatePreviewCoverageTest {
         assertTrue(states.any { !it.hasPendingNotice && it.hasCompletedTip })
         assertTrue(states.any { it.hasPendingNotice && it.hasCompletedTip })
         assertTrue(states.any { it.products.size == 1 })
+    }
+
+    @Test
+    fun `given Play support previews, catalog combinations are inspected, expected both load orders and all failure combinations`() {
+        // Given
+        val provider = DonatePreviewParameterProvider()
+        // When
+        val play =
+            provider.values.filter { it.sections == WaysToSupportSection.entries.toSet() }.toList()
+        // Then
+        assertTrue(play.any { it.tips.isLoading && it.options.isLoadingOptions })
+        assertTrue(play.any { it.tips.isLoading && it.options.donationGroups.isNotEmpty() })
+        assertTrue(play.any { it.tips.products.isNotEmpty() && it.options.isLoadingOptions })
+        assertTrue(play.any { it.tips.hasError && it.options.hasOptionsError })
+        assertTrue(play.any { it.tips.hasError && it.options.donationGroups.isNotEmpty() })
+        assertTrue(play.any { it.tips.products.isNotEmpty() && it.options.hasOptionsError })
+        assertTrue(play.any { it.tips.hasCompletedTip && it.options.isUsingCachedOptions.not() })
+        assertTrue(play.any { it.tips.hasPendingNotice && it.options.donationGroups.isNotEmpty() })
     }
 
     @Test

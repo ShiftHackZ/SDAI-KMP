@@ -6,4 +6,4 @@ package com.shifthackz.aisdv1.presentation.donate
  *
  * @author Dmitriy Moroz
  */
-enum class DonateScreenTab { DONATION_OPTIONS, TIP_JAR, SUPPORTERS }
+enum class DonateScreenTab { DONATION_OPTIONS, SUPPORTERS }

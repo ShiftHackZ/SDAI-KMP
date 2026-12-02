@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.IapProduct
 import com.shifthackz.aisdv1.domain.entity.TipProducts
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportContent
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -165,7 +166,8 @@ class TipJarContentTest {
         // Then
         assertEquals(listOf(TipJarIntent.DismissNotice), intents)
         compose.onNodeWithText(Localization.string("action_close")).assertWidthIsAtLeast(144.dp)
-        compose.onNodeWithText(Localization.string("donate_options_title")).assertIsDisplayed()
+        compose.onNodeWithText(Localization.string("donate_support_explanation"))
+            .assertIsDisplayed()
         compose.onNodeWithText(Localization.string("donate_tip_pending")).assertIsDisplayed()
         compose.onNodeWithText(product.formattedPrice).assertIsDisplayed()
     }
@@ -194,7 +196,8 @@ class TipJarContentTest {
         // Then
         assertEquals(listOf(TipJarIntent.Retry), intents)
         compose.onNodeWithText(Localization.string("retry")).assertWidthIsAtLeast(144.dp)
-        compose.onNodeWithText(Localization.string("donate_options_title")).assertIsDisplayed()
+        compose.onNodeWithText(Localization.string("donate_support_explanation"))
+            .assertIsDisplayed()
         compose.onNodeWithText(Localization.string("donate_tip_error")).assertIsDisplayed()
         compose.onNodeWithText(Localization.string("donate_tip_unavailable")).assertDoesNotExist()
     }
@@ -249,12 +252,14 @@ class TipJarContentTest {
     private fun render(state: TipJarState) {
         compose.setContent {
             MaterialTheme {
-                TipJarContent(
-                    state,
-                    tipJarStrings(),
-                    rememberLazyListState(),
-                    false,
-                    { intents += it })
+                WaysToSupportContent(
+                    tips = state,
+                    options = null,
+                    listState = rememberLazyListState(),
+                    canReportToolbarScroll = false,
+                    onTipIntent = { intents += it },
+                    onOptionsIntent = {},
+                )
             }
         }
     }

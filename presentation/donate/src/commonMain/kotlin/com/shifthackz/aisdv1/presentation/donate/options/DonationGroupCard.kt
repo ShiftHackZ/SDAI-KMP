@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.shifthackz.aisdv1.core.localization.Localization
 import com.shifthackz.aisdv1.domain.entity.DonationGroup
 import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
 import com.shifthackz.aisdv1.presentation.components.widget.action.PrimaryButton
@@ -27,7 +28,6 @@ import com.shifthackz.aisdv1.presentation.components.widget.surface.PlatformSurf
  * Keeps the receiving network, accepted assets and exact destination together in one readable card.
  *
  * @param group Published network group with available payment choices.
- * @param strings Localized action labels.
  * @param processIntent Selects a catalog choice by its stable identifier.
  * @param modifier Layout modifiers for the outer card.
  * @author Dmitriy Moroz
@@ -35,7 +35,6 @@ import com.shifthackz.aisdv1.presentation.components.widget.surface.PlatformSurf
 @Composable
 internal fun DonationGroupCard(
     group: DonationGroup,
-    strings: DonationOptionsStrings,
     processIntent: (DonationOptionsIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -48,7 +47,7 @@ internal fun DonationGroupCard(
             Text(group.title, style = MaterialTheme.typography.titleLarge)
             if (group.network.isNotBlank()) {
                 Text(
-                    group.network,
+                    Localization.string("donate_network_label", group.network),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -80,7 +79,10 @@ internal fun DonationGroupCard(
                         )
                         Spacer(Modifier.width(8.dp))
                     }
-                    Text(if (option.kind == DonationOptionKind.CRYPTO) strings.copyAddress else option.label)
+                    Text(
+                        if (option.kind == DonationOptionKind.CRYPTO) Localization.string("donate_copy_address")
+                        else option.label
+                    )
                 }
             }
         }

@@ -1,12 +1,18 @@
 package com.shifthackz.aisdv1.data.repository
 
 import com.shifthackz.aisdv1.data.donate.DonationFixtures
+import com.shifthackz.aisdv1.data.local.DonationLocalDataSource
+import com.shifthackz.aisdv1.data.remote.DonationRemoteDataSource
+import com.shifthackz.aisdv1.network.api.sdai.SdaiAppApi
+import com.shifthackz.aisdv1.storage.db.persistent.dao.DonationDao
+import com.shifthackz.aisdv1.storage.db.persistent.entity.DonationCatalogSnapshot
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import io.mockk.coVerifySequence
 import com.shifthackz.aisdv1.domain.datasource.DonationDataSource
@@ -71,5 +77,35 @@ class DonationRepositoryImplTest {
             assertSame(failure, read.exceptionOrNull())
             assertSame(failure, write.exceptionOrNull())
             coVerify(exactly = 0) { remote.fetch() }
+        }
+
+    @Test
+    fun `given donation repository with published and saved revisions, an empty revision replaces payment choices, expected cache retains exact data then clears old destinations`() =
+        runTest {
+            // Given
+            val api = mockk<SdaiAppApi>()
+            val dao = mockk<DonationDao>()
+            var saved: DonationCatalogSnapshot? = null
+            coEvery { dao.replace(any()) } coAnswers { saved = firstArg() }
+            coEvery { dao.read() } coAnswers { saved }
+            val empty = DonationFixtures.raw.copy(schemaVersion = 18, groups = emptyList())
+            coEvery { api.fetchDonationOptions() } returnsMany listOf(DonationFixtures.raw, empty)
+            val donations =
+                DonationRepositoryImpl(DonationRemoteDataSource(api), DonationLocalDataSource(dao))
+
+            // When
+            donations.writeCache(donations.fetch().getOrThrow()).getOrThrow()
+            val original = donations.readCache().getOrThrow()
+            val replacement = donations.fetch().getOrThrow()
+            donations.writeCache(replacement).getOrThrow()
+            val updated = donations.readCache().getOrThrow()
+
+            // Then
+            assertEquals(DonationFixtures.catalog, original)
+            assertEquals(
+                DonationFixtures.catalog.copy(schemaVersion = 18, groups = emptyList()),
+                updated
+            )
+            coVerify(exactly = 2) { dao.replace(any()) }
         }
 }

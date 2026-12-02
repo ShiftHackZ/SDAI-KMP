@@ -7,16 +7,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import com.shifthackz.aisdv1.presentation.components.theme.global.AiSdAppTheme
 import com.shifthackz.aisdv1.presentation.components.theme.global.AiSdAppThemeState
-import com.shifthackz.aisdv1.presentation.donate.DonateBrandIcon
 import com.shifthackz.aisdv1.presentation.donate.DonateScreenContent
 import com.shifthackz.aisdv1.presentation.donate.DonateScreenTab
 import com.shifthackz.aisdv1.presentation.donate.donateScreenStrings
-import com.shifthackz.aisdv1.presentation.donate.options.DonationOptionsContent
-import com.shifthackz.aisdv1.presentation.donate.options.donationOptionsStrings
 import com.shifthackz.aisdv1.presentation.donate.supporters.SupportersContent
 import com.shifthackz.aisdv1.presentation.donate.supporters.supportersStrings
-import com.shifthackz.aisdv1.presentation.donate.tipjar.TipJarContent
-import com.shifthackz.aisdv1.presentation.donate.tipjar.tipJarStrings
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportContent
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportSection
 
 /**
  * Renders independent tab snapshots without constructing any ViewModel or graph.
@@ -35,7 +32,7 @@ internal fun DonatePreview(scenario: DonatePreviewCase) {
         applySystemBars = false,
     ) {
         DonateScreenContent(
-            tabs = scenario.tabs,
+            tabs = DonateScreenTab.entries.toSet(),
             selectedTab = scenario.tab,
             strings = donateScreenStrings(),
             onSelectTab = {},
@@ -48,13 +45,14 @@ internal fun DonatePreview(scenario: DonatePreviewCase) {
                 )
             }
             when (tab) {
-                DonateScreenTab.DONATION_OPTIONS -> DonationOptionsContent(
-                    scenario.options,
-                    donationOptionsStrings(),
-                    listState,
-                    canReportScroll,
-                    {},
-                    brandIcon = { DonateBrandIcon() })
+                DonateScreenTab.DONATION_OPTIONS -> WaysToSupportContent(
+                    tips = scenario.tips.takeIf { WaysToSupportSection.TIP_JAR in scenario.sections },
+                    options = scenario.options.takeIf { WaysToSupportSection.BACKEND_OPTIONS in scenario.sections },
+                    listState = listState,
+                    canReportToolbarScroll = canReportScroll,
+                    onTipIntent = {},
+                    onOptionsIntent = {},
+                )
 
                 DonateScreenTab.SUPPORTERS -> SupportersContent(
                     scenario.supporters,
@@ -63,13 +61,6 @@ internal fun DonatePreview(scenario: DonatePreviewCase) {
                     canReportScroll
                 )
 
-                DonateScreenTab.TIP_JAR -> TipJarContent(
-                    scenario.tips,
-                    tipJarStrings(),
-                    listState,
-                    canReportScroll,
-                    {},
-                )
             }
         }
     }

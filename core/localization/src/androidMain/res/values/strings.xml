@@ -556,7 +556,6 @@
     <string name="donate_title_thanks">Thanks to this amazing people for the support ❤</string>
     <string name="donate_bs_title">SDAI is an open source application that:</string>
     <string name="donate_bs_sub_title">• Lets you create images with AI;\n• Gives you freedom to choose your generation provider;\n• Has no ADs, telemetry and does not spy on you;\n• Is an open source software;\n• You are welcome to use it for free.</string>
-    <string name="donate_bs_ending">If you find this software valuable, thank you for supporting the project and helping it stay alive.</string>
 
     <string name="permission_storage">Storage</string>
     <string name="permission_notifications">Notifications</string>
@@ -990,7 +989,7 @@
     <string name="upscaler_continue">Continue</string>
     <string name="upscaler_scale_factor">Scale factor</string>
     <string name="donate_options_title">Ways to support</string>
-    <string name="donate_network_notice">Choose the exact network shown below. The same address can be used on different networks.</string>
+    <string name="donate_network_label">Network: %1$s</string>
     <string name="donate_copy_address">Copy address</string>
     <string name="donate_address_copied">Address copied</string>
     <string name="donate_options_error">Unable to load donation options.</string>
@@ -1000,7 +999,7 @@
     <string name="donate_cached">Showing saved donation options. The latest options are unavailable.</string>
     <string name="settings_item_music_break">Music break</string>
     <string name="settings_help_music_break">Watch the SDAI music video by D10G3N on YouTube.</string>
-    <string name="donate_tip_explanation">Support development with an optional tip. All features remain available without tipping.</string>
+    <string name="donate_support_explanation">Donations help keep SDAI in development. All features remain available without a donation.</string>
     <string name="donate_tip_unavailable">Support purchases are currently unavailable.</string>
     <string name="donate_tip_error">The store could not complete this request. Please try again.</string>
     <string name="donate_tip_pending">Your support request was submitted to Apple.</string>

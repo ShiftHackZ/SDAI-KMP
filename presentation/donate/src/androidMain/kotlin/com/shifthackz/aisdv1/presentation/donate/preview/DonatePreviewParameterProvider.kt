@@ -8,10 +8,9 @@ import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
 import com.shifthackz.aisdv1.presentation.donate.DonateScreenTab
 import com.shifthackz.aisdv1.presentation.donate.options.DonationOptionsState
 import com.shifthackz.aisdv1.presentation.donate.supporters.SupportersState
-import com.shifthackz.aisdv1.presentation.donate.tipjar.TipJarState
 
 /**
- * Supplies independent content snapshots for external-support and store-support tab configurations.
+ * Supplies independent content snapshots for backend, store and combined support configurations.
  *
  * @author Dmitriy Moroz
  */
@@ -24,25 +23,7 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
     private val group = populated.donationGroups.first()
     private val option = group.options.first()
     private val longGroups = List(20) { group.copy(id = "network-$it", title = "Network $it") }
-    private val storeTabs = setOf(DonateScreenTab.TIP_JAR, DonateScreenTab.SUPPORTERS)
-    private val cases = listOf(
-        DonatePreviewCase(
-            "Store container loading",
-            tab = DonateScreenTab.TIP_JAR,
-            tabs = storeTabs
-        ),
-        DonatePreviewCase(
-            "Store container choices", tab = DonateScreenTab.TIP_JAR, tabs = storeTabs,
-            tips = TipJarState(isLoading = false, products = DonatePreviewFixtures.tipProducts)
-        ),
-        DonatePreviewCase(
-            "Store container error", tab = DonateScreenTab.TIP_JAR, tabs = storeTabs,
-            tips = TipJarState(isLoading = false, hasError = true)
-        ),
-        DonatePreviewCase(
-            "Store container supporters", tab = DonateScreenTab.SUPPORTERS, tabs = storeTabs,
-            supporters = SupportersState(false, DonatePreviewFixtures.mixed)
-        ),
+    private val externalCases = listOf(
         DonatePreviewCase("Payment loading", options = DonationOptionsState()),
         DonatePreviewCase("Payment empty"),
         DonatePreviewCase("Payment choices", options = populated),
@@ -149,6 +130,8 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
             options = populated.copy(donationGroups = longGroups),
             firstVisibleItem = 12
         ),
+    ).map { it.copy(name = "Full / FOSS · ${it.name}") }
+    private val supporterCases = listOf(
         DonatePreviewCase(
             "Supporters loading",
             tab = DonateScreenTab.SUPPORTERS,
@@ -246,6 +229,7 @@ internal class DonatePreviewParameterProvider : PreviewParameterProvider<DonateP
             supporters = SupportersState(false, listOf(supporter))
         ),
     )
+    private val cases = iapWaysToSupportPreviewCases(populated) + externalCases + supporterCases
     override val values: Sequence<DonatePreviewCase> = cases.asSequence()
 
     /**

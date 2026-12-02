@@ -10,7 +10,8 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
  * Registers coverage for enabled debug variants using their production class artifacts.
- * CI selects debug for plain modules and fullDebug for modules with product flavors.
+ * CI aggregates debug for plain modules and fullDebug for flavored modules. Other variants
+ * write separate reports so their classes do not collide with the aggregate.
  * Shared Kotlin sources come from the Android compilation, including dependsOn source sets.
  *
  * @author Dmitriy Moroz
@@ -21,6 +22,7 @@ internal fun Project.jacocoCodeCoverageReporting() {
     androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
         if ((variant as? HasUnitTest)?.unitTest == null) return@onVariants
 
+        val isAggregateVariant = variant.name == "debug" || variant.name == "fullDebug"
         val capitalizedVariant = variant.name.replaceFirstChar(Char::titlecase)
         val testTaskName = "test${capitalizedVariant}UnitTest"
         val report = tasks.register<VariantCoverageReport>("jacoco${capitalizedVariant}Report") {
@@ -32,6 +34,12 @@ internal fun Project.jacocoCodeCoverageReporting() {
                 xml.required.set(true)
                 html.required.set(true)
                 csv.required.set(false)
+                if (!isAggregateVariant) {
+                    val variantReports =
+                        layout.buildDirectory.dir("reports/jacoco/variants/${variant.name}")
+                    xml.outputLocation.set(variantReports.map { it.file("coverage.xml") })
+                    html.outputLocation.set(variantReports.map { it.dir("html") })
+                }
             }
 
             sourceDirectories.from(variant.sources.java?.all, variant.sources.kotlin?.all)
@@ -57,7 +65,7 @@ internal fun Project.jacocoCodeCoverageReporting() {
             VariantCoverageReport::classFolders,
         )
 
-        if (variant.name == "debug" || variant.name == "fullDebug") {
+        if (isAggregateVariant) {
             tasks.register("ciCoverage") {
                 group = "verification"
                 description = "Runs the selected Android/JVM unit tests and generates coverage."

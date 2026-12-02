@@ -519,7 +519,6 @@
     <string name="donate_title_thanks">Destekleri için bu harika insanlara teşekkürler ❤</string>
     <string name="donate_bs_title">SDAI, şu özelliklere sahip açık kaynaklı bir uygulamadır:</string>
     <string name="donate_bs_sub_title">• Yapay zekâ ile görüntü oluşturma olanağı sunar;\n• Üretim sağlayıcınızı seçme özgürlüğü verir;\n• AD, telemetri içermez ve sizi gözetlemez;\n• Açık kaynaklı bir yazılımdır;\n• Ücretsiz olarak kullanabilirsiniz.</string>
-    <string name="donate_bs_ending">Bu yazılımı değerli buluyorsanız, projeyi desteklediğiniz ve yaşamasına yardımcı olduğunuz için teşekkürler.</string>
 
     <string name="permission_storage">Depolamak</string>
     <string name="permission_notifications">Bildirimler</string>
@@ -953,7 +952,7 @@
     <string name="upscaler_continue">Devam et</string>
     <string name="upscaler_scale_factor">Ölçek katsayısı</string>
     <string name="donate_options_title">Destek yolları</string>
-    <string name="donate_network_notice">Aşağıda belirtilen ağı seçin. Aynı adres farklı ağlarda kullanılabilir.</string>
+    <string name="donate_network_label">Ağ: %1$s</string>
     <string name="donate_copy_address">Adresi kopyala</string>
     <string name="donate_address_copied">Adres kopyalandı</string>
     <string name="donate_options_error">Bağış seçenekleri yüklenemedi.</string>
@@ -963,7 +962,7 @@
     <string name="donate_cached">Kaydedilen bağış seçenekleri gösteriliyor. Güncel seçeneklere ulaşılamıyor.</string>
     <string name="settings_item_music_break">Müzik molası</string>
     <string name="settings_help_music_break">D10G3N’in SDAI müzik videosunu YouTube’da izleyin.</string>
-    <string name="donate_tip_explanation">Geliştirmeyi isteğe bağlı bir bahşişle destekleyin. Tüm özellikler bahşiş vermeden kullanılabilir.</string>
+    <string name="donate_support_explanation">Bağışlar SDAI geliştirmesinin sürmesine yardımcı olur. Bağış yapmadan da tüm özellikleri kullanabilirsiniz.</string>
     <string name="donate_tip_unavailable">Destek satın alımları şu anda kullanılamıyor.</string>
     <string name="donate_tip_error">Mağaza bu isteği tamamlayamadı. Lütfen tekrar deneyin.</string>
     <string name="donate_tip_pending">Destek isteğiniz Apple’a gönderildi.</string>

@@ -2,19 +2,18 @@ package com.shifthackz.aisdv1.presentation.donate
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.shifthackz.aisdv1.core.navigation.router.DonateRouter
-import com.shifthackz.aisdv1.presentation.donate.options.DonationOptionsScreen
 import com.shifthackz.aisdv1.presentation.donate.supporters.SupportersScreen
-import com.shifthackz.aisdv1.presentation.donate.tipjar.TipJarScreen
+import com.shifthackz.aisdv1.presentation.donate.ways.WaysToSupportScreen
 
 /**
  * Contains only route navigation and the configured independent support tabs.
  *
- * @param tabs Tabs declared by the distribution composition root.
+ * @param tabs Pages declared by the caller. The support page selects its own sections.
  * @param router Caller-owned back navigation.
  * @param modifier Bounds applied to the donation container.
  * @author Dmitriy Moroz
@@ -38,8 +37,7 @@ fun DonateScreen(
         modifier = modifier,
     ) { tab, listState, canReportScroll ->
         when (tab) {
-            DonateScreenTab.DONATION_OPTIONS -> DonationOptionsScreen(listState, canReportScroll)
-            DonateScreenTab.TIP_JAR -> TipJarScreen(listState, canReportScroll)
+            DonateScreenTab.DONATION_OPTIONS -> WaysToSupportScreen(listState, canReportScroll)
             DonateScreenTab.SUPPORTERS -> SupportersScreen(listState, canReportScroll)
         }
     }

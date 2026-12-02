@@ -1,11 +1,11 @@
 package com.shifthackz.aisdv1.domain.usecase.donate
 
-import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
-
+import com.shifthackz.aisdv1.domain.entity.DonationAsset
 import com.shifthackz.aisdv1.domain.entity.DonationCatalog
 import com.shifthackz.aisdv1.domain.entity.DonationContent
 import com.shifthackz.aisdv1.domain.entity.DonationGroup
 import com.shifthackz.aisdv1.domain.entity.DonationOption
+import com.shifthackz.aisdv1.domain.entity.DonationOptionKind
 import com.shifthackz.aisdv1.domain.repository.DonationRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -234,4 +234,34 @@ class FetchOrGetDonationOptionsUseCaseImplTest {
             assertSame(cancellation, error)
         }
 
+    @Test
+    fun `given donation options with a mixed published revision, network goes offline after saving it, expected same eligible destinations from cache`() =
+        runTest {
+            // Given
+            val group = catalog.groups.single().copy(
+                options = listOf(option.copy(assets = listOf(DonationAsset("BTC", "btc"))))
+            )
+            val eligible = catalog.copy(groups = listOf(group))
+            val published = eligible.copy(
+                groups = eligible.groups + group.copy(
+                    id = "disabled",
+                    isEnabled = false
+                )
+            )
+            coEvery { repository.fetch() } returnsMany listOf(
+                Result.success(published),
+                Result.failure(failure)
+            )
+            coEvery { repository.writeCache(published) } returns Result.success(Unit)
+            coEvery { repository.readCache() } returns Result.success(published)
+
+            // When
+            val online = useCase().getOrThrow()
+            val offline = useCase().getOrThrow()
+
+            // Then
+            assertEquals(eligible, online.catalog)
+            assertEquals(online.copy(isCached = true), offline)
+            coVerify(exactly = 1) { repository.writeCache(published) }
+        }
 }

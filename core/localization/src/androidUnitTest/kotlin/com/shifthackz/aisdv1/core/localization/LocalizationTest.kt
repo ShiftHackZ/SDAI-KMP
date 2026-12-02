@@ -3,6 +3,8 @@ package com.shifthackz.aisdv1.core.localization
 import java.util.Locale
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -64,5 +66,36 @@ class LocalizationTest {
         } finally {
             Locale.setDefault(originalLocale)
         }
+    }
+
+    @Test
+    fun `given localized donation cards, support copy and network labels are resolved, expected all bundled languages retain the network name`() {
+        // Given
+        val keys = setOf("donate_support_explanation", "donate_network_label")
+        val languages = listOf("en", "de", "ru", "tr", "uk", "zh")
+        val network = "Ethereum (ERC-20)"
+
+        // When
+        val labels = languages.map { code ->
+            Localization.string(
+                "donate_network_label",
+                network,
+                languageCode = code
+            )
+        }
+
+        // Then
+        languages.forEach { code ->
+            val catalog = Localization.strings(code)
+            assertTrue(catalog.keys.containsAll(keys))
+            assertTrue(catalog.getValue("donate_support_explanation").isNotBlank())
+            assertFalse("donate_network_notice" in catalog)
+        }
+        assertEquals("Network: $network", labels.first())
+        assertTrue(labels.all {
+            it.contains(network) && it.length > network.length && !it.contains(
+                '%'
+            )
+        })
     }
 }
