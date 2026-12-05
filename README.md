@@ -23,6 +23,8 @@ SDAI is an independent, open-source AI image generation client for Android and i
 
 No ads. No telemetry. No lock-in to a single provider.
 
+**[SDAI 1.4.0: Unfolding & Upscaling](https://sdai.moroz.cc/blog/1.4.0-release/)** adds adaptive layouts for foldables and tablets and 2× or 4× on-device image upscaling on Android and iOS.
+
 ## Project Documentation
 
 Root-level Markdown documents:
@@ -111,6 +113,12 @@ iOS uses the shared mobile experience with remote generation providers, Silicon 
 - Img2Img for providers that support image input.
 - Inpaint for A1111-powered Img2Img.
 - Prompt tagging, optional advanced controls, seed handling, steps, CFG scale, size controls, and provider-specific model options.
+
+### Upscale
+
+- Open **Upscaler** to enlarge an existing image, or enable **Upscale generated images** in Txt2Img or Img2Img to upscale the result automatically.
+- Download an upscaler model in **Upscaler configuration**. MNN is available on Android and iOS, and Android also offers ESRGAN. Both run on-device and offer 2× and 4× output.
+- The upscaler accepts up to 1,024 pixels per input edge. For larger standalone inputs, SDAI asks before resizing proportionally. For generation with upscaling enabled, set both generation dimensions to 1,024 pixels or less.
 
 ### Save and Review
 

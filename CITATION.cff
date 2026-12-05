@@ -2,13 +2,15 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
 title: "SDAI"
 type: software
-version: "1.3.1"
-date-released: "2026-11-25"
+version: "1.4.0"
+date-released: "2026-12-03"
 abstract: >-
   SDAI is an independent, open-source AI image generation client for
   Android and iOS. It provides a unified mobile workflow for self-hosted
   AUTOMATIC1111 and SwarmUI servers, hosted image APIs, crowdsourced generation,
-  and supported on-device generation runtimes.
+  and supported on-device generation runtimes. It provides adaptive layouts for
+  foldables and tablets, and on-device upscaling for existing and newly
+  generated images.
 authors:
   - family-names: "Moroz"
     given-names: "Dmytro"
@@ -21,6 +23,7 @@ url: "https://sdai.moroz.cc"
 keywords:
   - "artificial intelligence"
   - "image generation"
+  - "image upscaling"
   - "diffusion models"
   - "AUTOMATIC1111"
   - "Android"
