@@ -1,7 +1,5 @@
 package com.shifthackz.aisdv1.network.client
 
-import io.ktor.client.plugins.websocket.WebSockets
-
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngineConfig
@@ -10,6 +8,7 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.logging.LogLevel
 import io.ktor.client.plugins.logging.Logging
+import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.http.ContentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
@@ -17,18 +16,19 @@ import kotlinx.serialization.json.Json
 /**
  * Selects the native HTTP engine for the current platform.
  *
- * @return Result produced by `platformHttpClientEngine`.
+ * @return Engine factory used for this platform's HTTP and WebSocket connections.
  * @author Dmitriy Moroz
  */
 expect fun platformHttpClientEngine(): HttpClientEngineFactory<HttpClientEngineConfig>
 
 /**
- * Creates the SDAI value produced by `createConfiguredHttpClient`.
+ * Creates a platform-native HTTP client with WebSockets, timeouts and provider JSON support.
+ * The caller owns the client and must close it when it is no longer needed.
  *
- * @param json json value consumed by the API.
- * @param installContentNegotiation install content negotiation value consumed by the API.
+ * @param json Codec used to serialize requests and deserialize provider responses.
+ * @param installContentNegotiation Whether to install automatic JSON body conversion.
  * @param connectionTimeoutProvider Optional live connection limit for AI provider clients.
- * @param configure configure value consumed by the API.
+ * @param configure Additional client configuration applied after the shared defaults.
  * @author Dmitriy Moroz
  */
 fun createConfiguredHttpClient(
@@ -38,7 +38,7 @@ fun createConfiguredHttpClient(
     configure: HttpClientConfig<HttpClientEngineConfig>.() -> Unit = {},
 ): HttpClient = HttpClient(platformHttpClientEngine()) {
     expectSuccess = true
-    install(WebSockets) { maxFrameSize = 64L * 1024 * 1024 }
+    install(WebSockets)
 
     if (installContentNegotiation) {
         install(ContentNegotiation) {

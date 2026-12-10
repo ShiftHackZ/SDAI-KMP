@@ -657,6 +657,31 @@ class EngineSelectionViewModelTest {
             coVerify(exactly = 0) { stubFetchAndGetStabilityAiEnginesUseCase() }
         }
 
+    @Test
+    fun `given SwarmUI model discovery, unrelated settings change during loading, expected request completes without restarting`() =
+        runTest(testDispatcher) {
+            // Given
+            mockInitialData(DataTestCase.Mock, ServerSource.SWARM_UI)
+            val response = CompletableDeferred<Unit>()
+            coEvery { stubFetchAndGetSwarmUiModelsUseCase() } coAnswers {
+                response.await()
+                mockSwarmUiModels
+            }
+            val model = createViewModel()
+            runCurrent()
+
+            // When
+            stubSettings.value = stubSettings.value.copy(developerMode = true)
+            runCurrent()
+            response.complete(Unit)
+            advanceUntilIdle()
+
+            // Then
+            Assert.assertFalse(model.state.value.loading)
+            Assert.assertEquals(mockSwarmUiModels.map { it.name }, model.state.value.swarmModels)
+            coVerify(exactly = 1) { stubFetchAndGetSwarmUiModelsUseCase() }
+        }
+
     /**
      * Publishes the same captured connection through configuration, preferences and catalog discovery.
      *
