@@ -37,6 +37,7 @@ import com.shifthackz.aisdv1.domain.usecase.swarmmodel.FetchAndGetSwarmUiModelsU
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
@@ -167,6 +168,7 @@ class EngineSelectionViewModel(
                 .combine(localMnnModels) { (config, localModels), mnnModels ->
                     config to if (config.source == ServerSource.LOCAL_MNN) mnnModels else localModels
                 }
+                .distinctUntilChanged()
                 .catch { onError(it) }
                 .collectLatest { (config, localModels) ->
                     updateState {
@@ -222,7 +224,6 @@ class EngineSelectionViewModel(
      * Routes a user intent to its state transition or authorized side-effect handler.
      *
      * @param intent User event emitted by this screen’s production controls.
-     *
      * @author Dmitriy Moroz
      */
     override fun processIntent(intent: EngineSelectionIntent) {
@@ -294,7 +295,6 @@ class EngineSelectionViewModel(
      * Loads catalogs appropriate to one captured configuration without invoking unrelated providers.
      *
      * @param config Captured provider configuration associated with these model choices.
-     *
      * @author Dmitriy Moroz
      */
     private suspend fun loadOptions(config: Configuration): RemoteOptions {
@@ -351,7 +351,6 @@ class EngineSelectionViewModel(
      * Refreshes strict catalog operations and records failure for the explicit retry UI.
      *
      * @param options Current provider snapshot and initially empty catalog.
-     *
      * @author Dmitriy Moroz
      */
     private suspend fun loadEasyDiffusionOptions(options: RemoteOptions): RemoteOptions = try {
@@ -380,7 +379,6 @@ class EngineSelectionViewModel(
      *
      * @param options Captured configuration associated with the fetched choices or refresh state.
      * @param publish Immediate state update performed while provider replacement is excluded.
-     *
      * @author Dmitriy Moroz
      */
     private suspend fun publishCurrentOptions(options: RemoteOptions, publish: () -> Unit) {
@@ -399,7 +397,6 @@ class EngineSelectionViewModel(
      * Publishes checkpoint-switch loading state, changes the server model and reloads the selected catalog.
      *
      * @param value Exact AUTOMATIC1111 checkpoint title selected by the picker.
-     *
      * @author Dmitriy Moroz
      */
     private fun selectA1111Model(value: String) {
@@ -439,7 +436,6 @@ class EngineSelectionViewModel(
      * Bounds legacy remote discovery, reporting failures and returning an empty choice list for the picker.
      *
      * @param block Legacy provider catalog request subject to the model picker's discovery timeout.
-     *
      * @author Dmitriy Moroz
      */
     private suspend fun <T> loadList(block: suspend () -> List<T>): List<T> = runCatching {
@@ -478,7 +474,6 @@ private fun Configuration.selectedLocalModelId(): String = when (source) {
  * @param onnxModels Current ONNX model download/selection catalog.
  * @param sdxlModels Current stable-diffusion.cpp model download/selection catalog.
  * @param coreMlModels Current Core ML model download/selection catalog.
- *
  * @author Dmitriy Moroz
  */
 private data class LocalModelOptions(
@@ -537,7 +532,6 @@ private fun String.safeHuggingFaceModelAlias(): String =
  * @param hasEasyDiffusionModelLoadFailed Whether the latest strict checkpoint refresh failed; the UI offers an explicit retry.
  * @param hfModels Supported Hugging Face model choices.
  * @param stEngines Available Stability AI engines.
- *
  * @author Dmitriy Moroz
  */
 private data class RemoteOptions(
