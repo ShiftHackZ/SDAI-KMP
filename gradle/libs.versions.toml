@@ -50,7 +50,7 @@ coroutines = "1.11.0"
 mediaPipeGenerator = "0.10.26.1"
 protobuf = "4.26.1"
 serialization = "1.11.0"
-dokka = "2.3.0"
+dokka = "2.3.1"
 detekt = "2.0.0-alpha.3"
 
 [libraries]
